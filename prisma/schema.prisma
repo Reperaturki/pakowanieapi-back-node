@@ -1,0 +1,93 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  firstName       String
+  lastName        String
+  login           String        @unique
+  passwordHash    String
+  passwordSalt    String
+  baselinkerLogin String?
+  permissionLevel String[]      @default(["user"])
+  createdAt       DateTime      @default(now()) @db.Timestamp()
+  updatedAt       DateTime      @updatedAt @db.Timestamp()
+  sessions        Session[]
+  packedOrders    PackedOrder[]
+  department      Department?   @relation(fields: [departmentId], references: [id])
+  departmentId    String?       @db.Uuid
+
+  @@index([login, id])
+}
+
+model Session {
+  id                String    @id
+  sid               String    @unique
+  sessionId         String    @unique @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  data              String
+  expiresAt         DateTime
+  signInUserAgent   String?
+  signInIpAddress   String?
+  lastUserAgent     String?
+  lastIpAddress     String?
+  firstAccessed     DateTime  @default(now()) @db.Timestamp()
+  lastAccessed      DateTime  @updatedAt @db.Timestamp()
+  sudoModeActivated DateTime? @db.Timestamp()
+  sudoModeExpires   DateTime? @db.Timestamp()
+  user              User?     @relation(fields: [userId], references: [id])
+  userId            String?   @db.Uuid
+
+  @@index([userId])
+}
+
+model PackedOrder {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  baselinkerID    String
+  startedPacking  DateTime?
+  isPacked        Boolean   @default(true)
+  carrierCode     String?
+  packingLocation String?
+  user            User?     @relation(fields: [userId], references: [id])
+  userId          String?   @db.Uuid
+  createdAt       DateTime  @default(now()) @db.Timestamp()
+  updatedAt       DateTime  @updatedAt @db.Timestamp()
+
+  @@index([id, baselinkerID])
+}
+
+model ReportedShortage {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  worker            String
+  productSku        String
+  reportedShortages Int
+  department        String   @default("Brak grupy")
+  departmentSign    String?
+  createdAt         DateTime @default(now()) @db.Timestamp()
+  updatedAt         DateTime @default(now()) @updatedAt @db.Timestamp()
+
+  @@index([id, createdAt, productSku, worker])
+}
+
+model Department {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name      String
+  gid       Int
+  sign      String
+  createdAt DateTime @default(now()) @db.Timestamp()
+  updatedAt DateTime @updatedAt @db.Timestamp()
+  User      User[]
+
+  @@index([id, name, gid, sign])
+}
