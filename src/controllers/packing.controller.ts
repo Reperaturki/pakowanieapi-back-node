@@ -453,8 +453,8 @@ export default class PackingController {
                         baselinkerCustomFieldsToSend['77989'] = Number(
                             result.parcelsNeeded,
                         );
-                        baselinkerCustomFieldsToSend['77990'] +=
-                            ' Przypisuję: ' + result.suggestedCarrier;
+                        baselinkerCustomFieldsToSend['77990'] =
+                            result.suggestedCarrier;
                     }
                 }
 
