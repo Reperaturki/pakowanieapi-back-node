@@ -433,7 +433,6 @@ export default class PackingController {
                                 result.parcelsNeeded,
                             );
                             baselinkerCustomFieldsToSend['77990'] =
-                                'Nieobsłużony przypadek kuriera, przypisuję: ' +
                                 result.suggestedCarrier;
                         }
                     }
@@ -447,8 +446,7 @@ export default class PackingController {
 
                     if ('error' in result) {
                         baselinkerCustomFieldsToSend['77989'] = 0;
-                        baselinkerCustomFieldsToSend['77990'] +=
-                            ' ' + result.message;
+                        baselinkerCustomFieldsToSend['77990'] = result.message;
                     } else {
                         baselinkerCustomFieldsToSend['77989'] = Number(
                             result.parcelsNeeded,
