@@ -253,16 +253,69 @@ export default class PackingController {
                             )}`,
                         );
 
+                        if (
+                            !baselinkerProduct ||
+                            !baselinkerProduct.height ||
+                            !baselinkerProduct.width ||
+                            !baselinkerProduct.length ||
+                            !baselinkerProduct.weight
+                        ) {
+                            const { BASELINKER_API_TOKEN } = process.env;
+
+                            let baselinkerCustomFieldsToSend = {
+                                '77989': 0,
+                                '77990': 'BŁĄD WYMIARÓW',
+                            };
+
+                            const config = {
+                                headers: {
+                                    'Content-Type':
+                                        'application/x-www-form-urlencoded',
+                                    'X-BLToken': BASELINKER_API_TOKEN,
+                                },
+                            };
+
+                            const requestData = {
+                                method: 'setOrderFields',
+                                parameters: JSON.stringify({
+                                    order_id: zamowienie,
+                                    custom_extra_fields: {
+                                        77989: baselinkerCustomFieldsToSend[
+                                            '77989'
+                                        ],
+                                        77990: baselinkerCustomFieldsToSend[
+                                            '77990'
+                                        ],
+                                    },
+                                }),
+                            };
+
+                            const encodedData =
+                                querystring.stringify(requestData);
+
+                            const response = await axios.post(
+                                'https://api.baselinker.com/connector.php',
+                                encodedData,
+                                config,
+                            );
+
+                            logger.info(JSON.stringify(response.data));
+
+                            return;
+                        }
+
                         const product: CombinedProductWithAllRequiredData = {
-                            sku: baselinkerProduct.sku,
-                            price: baselinkerProduct.price_brutto,
+                            sku: innerProduct.sku,
+                            price: innerProduct.price_brutto,
                             dimentions: [
                                 baselinkerProduct.height,
                                 baselinkerProduct.width,
                                 baselinkerProduct.length,
                             ].sort((a, b) => b - a),
                             quantity: innerProduct.quantity,
-                            weight: baselinkerProduct.weight,
+                            weight: innerProduct.weight
+                                ? innerProduct.weight
+                                : baselinkerProduct.weight,
                         };
 
                         products.push(product);
