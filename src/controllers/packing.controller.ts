@@ -232,31 +232,37 @@ export default class PackingController {
                     );
 
                     logger.info(
-                        `Produkt optimy: ${JSON.stringify(optimaProduct)}`,
+                        `Produkt SKU: ${innerProduct.sku} EAN: ${innerProduct.ean} ID Baselinker: ${innerProduct.product_id}`,
                     );
 
                     if (
                         !optimaProduct ||
+                        optimaProduct.length === 0 ||
                         !optimaProduct[0]['Twr_JMWysCm'] ||
                         !optimaProduct[0]['Twr_JMSzerCm'] ||
                         !optimaProduct[0]['Twr_JMDlugCm']
                     ) {
+                        const baselinkerProduct =
+                            await baselinkerController.getProductDetailsFromApi(
+                                innerProduct.product_id,
+                            );
+
                         logger.info(
                             `Produkt baselinker: ${JSON.stringify(
-                                innerProduct,
+                                baselinkerProduct,
                             )}`,
                         );
 
                         const product: CombinedProductWithAllRequiredData = {
-                            sku: innerProduct.sku,
-                            price: innerProduct.price_brutto,
+                            sku: baselinkerProduct.sku,
+                            price: baselinkerProduct.price_brutto,
                             dimentions: [
-                                innerProduct.height,
-                                innerProduct.width,
-                                innerProduct.length,
+                                baselinkerProduct.height,
+                                baselinkerProduct.width,
+                                baselinkerProduct.length,
                             ].sort((a, b) => b - a),
                             quantity: innerProduct.quantity,
-                            weight: innerProduct.weight,
+                            weight: baselinkerProduct.weight,
                         };
 
                         products.push(product);
@@ -266,6 +272,10 @@ export default class PackingController {
                         //     );
                         // }
                     } else {
+                        logger.info(
+                            `Produkt optimy: ${JSON.stringify(optimaProduct)}`,
+                        );
+
                         const product: CombinedProductWithAllRequiredData = {
                             sku: innerProduct.sku,
                             dimentions: [
