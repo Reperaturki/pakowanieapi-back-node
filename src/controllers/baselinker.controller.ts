@@ -1,10 +1,12 @@
 import BaselinkerOrder, {
     type BaselinkerOrderProps,
 } from '../models/baselinkerOrder';
+import { BaselinkerProduct } from '../models/baselinkerOrder';
 import axios from 'axios';
 import queryString from 'querystring';
 import 'dotenv/config';
 import logger from '../utils/logger';
+import { CombinedProductWithAllRequiredData } from './packing.controller';
 
 const { BASELINKER_API_TOKEN } = process.env;
 
@@ -52,6 +54,30 @@ export default class BaselinkerController {
             );
 
             return response.data.orders[0] as unknown as BaselinkerOrderProps;
+        } catch (e) {
+            logger.error(e);
+            throw e;
+        }
+    }
+
+    public async getProductDetailsFromApi(
+        productId: string,
+    ): Promise<BaselinkerProduct> {
+        try {
+            const requestData: RequestData = {
+                method: 'getProductDetails',
+                parameters: JSON.stringify({ product_id: productId }),
+            };
+
+            const encodedData = queryString.encode(requestData);
+
+            const response = await axios.post(
+                'https://api.baselinker.com/connector.php',
+                encodedData,
+                config,
+            );
+
+            return response.products.productId as unknown as BaselinkerProduct;
         } catch (e) {
             logger.error(e);
             throw e;

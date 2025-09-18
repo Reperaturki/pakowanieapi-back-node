@@ -235,26 +235,54 @@ export default class PackingController {
                         `Produkt optimy: ${JSON.stringify(optimaProduct)}`,
                     );
 
-                    if (!optimaProduct)
-                        throw new Error(
-                            'Nie odnaleziono w optimie odpowiadającego produktu z zamówienia z baselinker',
+                    if (!optimaProduct) {
+                        const baselinkerProduct =
+                            await baselinkerController.getProductDetailsFromApi(
+                                innerProduct.product_id,
+                            );
+
+                        logger.info(
+                            `Produkt baselinker: ${JSON.stringify(
+                                baselinkerProduct,
+                            )}`,
                         );
 
-                    const product: CombinedProductWithAllRequiredData = {
-                        sku: innerProduct.sku,
-                        dimentions: [
-                            optimaProduct[0]['Twr_JMWysCm'],
-                            optimaProduct[0]['Twr_JMSzerCm'],
-                            optimaProduct[0]['Twr_JMDlugCm'],
-                        ].sort((a, b) => b - a),
-                        weight: optimaProduct[0]['Twr_WagaKG']
-                            ? optimaProduct[0]['Twr_WagaKG']
-                            : innerProduct.weight,
-                        quantity: innerProduct.quantity,
-                        price: innerProduct.price_brutto,
-                    };
+                        const product: CombinedProductWithAllRequiredData = {
+                            sku: baselinkerProduct.sku,
+                            price: baselinkerProduct.price_brutto,
+                            dimentions: [
+                                baselinkerProduct.height,
+                                baselinkerProduct.width,
+                                baselinkerProduct.length,
+                            ].sort((a, b) => b - a),
+                            quantity: innerProduct.quantity,
+                            weight: baselinkerProduct.weight,
+                        };
 
-                    products.push(product);
+                        products.push(product);
+
+                        if (!baselinkerProduct) {
+                            throw new Error(
+                                'Nie odnaleziono w optimie ani w baselinkerze odpowiadającego produktu',
+                            );
+                        }
+                    } else {
+                        const product: CombinedProductWithAllRequiredData = {
+                            sku: innerProduct.sku,
+                            dimentions: [
+                                optimaProduct[0]['Twr_JMWysCm'],
+                                optimaProduct[0]['Twr_JMSzerCm'],
+                                optimaProduct[0]['Twr_JMDlugCm'],
+                            ].sort((a, b) => b - a),
+                            weight: optimaProduct[0]['Twr_WagaKG']
+                                ? optimaProduct[0]['Twr_WagaKG']
+                                : innerProduct.weight,
+                            quantity: innerProduct.quantity,
+                            price: innerProduct.price_brutto,
+                        };
+
+                        products.push(product);
+                    }
                 }
 
                 const { BASELINKER_API_TOKEN } = process.env;

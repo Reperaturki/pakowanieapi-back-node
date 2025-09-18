@@ -24,6 +24,9 @@ export interface BaselinkerProduct {
     tax_rate: number;
     quantity: number;
     weight: number;
+    height: number;
+    width: number;
+    length: number;
     bundle_id: number;
 }
 
