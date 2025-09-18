@@ -8,7 +8,7 @@ import 'dotenv/config';
 import logger from '../utils/logger';
 import { CombinedProductWithAllRequiredData } from './packing.controller';
 
-const { BASELINKER_API_TOKEN } = process.env;
+const { BASELINKER_API_TOKEN, BASELINKER_INVENTORY_ID } = process.env;
 
 const config = {
     headers: {
@@ -66,7 +66,10 @@ export default class BaselinkerController {
         try {
             const requestData: RequestData = {
                 method: 'getProductDetails',
-                parameters: JSON.stringify({ product_id: productId }),
+                parameters: JSON.stringify({
+                    inventory_id: BASELINKER_INVENTORY_ID,
+                    product_id: productId,
+                }),
             };
 
             const encodedData = queryString.encode(requestData);
