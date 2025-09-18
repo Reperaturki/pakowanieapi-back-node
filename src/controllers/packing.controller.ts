@@ -235,37 +235,36 @@ export default class PackingController {
                         `Produkt optimy: ${JSON.stringify(optimaProduct)}`,
                     );
 
-                    if (!optimaProduct) {
-                        const baselinkerProduct =
-                            await baselinkerController.getProductDetailsFromApi(
-                                innerProduct.product_id,
-                            );
-
+                    if (
+                        !optimaProduct ||
+                        !optimaProduct[0]['Twr_JMWysCm'] ||
+                        !optimaProduct[0]['Twr_JMSzerCm'] ||
+                        !optimaProduct[0]['Twr_JMDlugCm']
+                    ) {
                         logger.info(
                             `Produkt baselinker: ${JSON.stringify(
-                                baselinkerProduct,
+                                innerProduct,
                             )}`,
                         );
 
                         const product: CombinedProductWithAllRequiredData = {
-                            sku: baselinkerProduct.sku,
-                            price: baselinkerProduct.price_brutto,
+                            sku: innerProduct.sku,
+                            price: innerProduct.price_brutto,
                             dimentions: [
-                                baselinkerProduct.height,
-                                baselinkerProduct.width,
-                                baselinkerProduct.length,
+                                innerProduct.height,
+                                innerProduct.width,
+                                innerProduct.length,
                             ].sort((a, b) => b - a),
                             quantity: innerProduct.quantity,
-                            weight: baselinkerProduct.weight,
+                            weight: innerProduct.weight,
                         };
 
                         products.push(product);
-
-                        if (!baselinkerProduct) {
-                            throw new Error(
-                                'Nie odnaleziono w optimie ani w baselinkerze odpowiadającego produktu',
-                            );
-                        }
+                        // if (!baselinkerProduct) {
+                        //     throw new Error(
+                        //         'Nie odnaleziono w optimie ani w baselinkerze odpowiadającego produktu',
+                        //     );
+                        // }
                     } else {
                         const product: CombinedProductWithAllRequiredData = {
                             sku: innerProduct.sku,
