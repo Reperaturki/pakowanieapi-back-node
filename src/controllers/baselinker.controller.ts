@@ -80,8 +80,9 @@ export default class BaselinkerController {
                 config,
             );
 
-            return response.data.products
-                .productId as unknown as BaselinkerProduct;
+            return response.data.products[
+                productId
+            ] as unknown as BaselinkerProduct;
         } catch (e) {
             logger.error(e);
             throw e;
