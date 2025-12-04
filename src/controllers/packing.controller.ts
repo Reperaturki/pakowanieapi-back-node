@@ -154,6 +154,8 @@ export default class PackingController {
                 carrierCode === 'Allegro Kurier DPD Czechy pobranie' ||
                 carrierCode === 'Allegro Kurier DHL' ||
                 carrierCode === 'Allegro Kurier DHL Czechy' ||
+                carrierCode === 'Allegro Kurier DPD (AD)' ||
+                carrierCode === 'Allegro Kurier DPD pobranie (AD)' ||
                 carrierCode?.toLowerCase().includes('gls')
             )
                 carrierCodeToDb = 'gls';
