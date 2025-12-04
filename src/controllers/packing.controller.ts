@@ -141,22 +141,24 @@ export default class PackingController {
                 carrierCode === 'Kurier GLS pobranie' ||
                 carrierCode === 'Czechy pobranie' ||
                 carrierCode === 'Kurier GLS Pobranie' ||
-                carrierCode?.toLowerCase().includes('gls')
-            )
-                carrierCodeToDb = 'gls';
-            else if (
                 carrierCode === 'Allegro Kurier DPD' ||
-                carrierCode === 'Allegro Kurier DPD Słowacja pobranie' ||
                 carrierCode === 'Allegro Kurier DPD Czechy' ||
                 carrierCode === 'Allegro Kurier DPD pobranie' ||
-                carrierCode === 'Allegro Kurier DPD Czechy pobranie' ||
                 carrierCode === 'Kurier DPD Pobranie' ||
-                carrierCode === 'Allegro One Box, DPD' ||
                 carrierCode === 'Allegro Kurier DPD Słowacja' ||
                 carrierCode === 'Allegro Kurier DPD Łotwa' ||
                 carrierCode === 'Allegro Kurier DPD Chorwacja' ||
                 carrierCode === 'Kurier DPD' ||
                 carrierCode === 'Kurier DPD pobranie' ||
+                carrierCode === 'Allegro Kurier DPD Słowacja pobranie' ||
+                carrierCode === 'Allegro Kurier DPD Czechy pobranie' ||
+                carrierCode === 'Allegro Kurier DHL' ||
+                carrierCode === 'Allegro Kurier DHL Czechy' ||
+                carrierCode?.toLowerCase().includes('gls')
+            )
+                carrierCodeToDb = 'gls';
+            else if (
+                carrierCode === 'Allegro One Box, DPD' ||
                 carrierCode ===
                     'Allegro Odbiór w Punkcie DPD Pickup pobranie' ||
                 carrierCode?.toLowerCase().includes('dpd')
@@ -179,8 +181,6 @@ export default class PackingController {
                 carrierCodeToDb = 'inpost';
             else if (
                 carrierCode === 'Allegro Automat DHL BOX 24/7' ||
-                carrierCode === 'Allegro Kurier DHL' ||
-                carrierCode === 'Allegro Kurier DHL Czechy' ||
                 carrierCode === 'Allegro Kurier DHL Czechy pobranie' ||
                 carrierCode === 'Allegro Kurier DHL Słowacja pobranie' ||
                 carrierCode === 'Allegro Odbiór w Punkcie DHL' ||
@@ -319,11 +319,6 @@ export default class PackingController {
                         };
 
                         products.push(product);
-                        // if (!baselinkerProduct) {
-                        //     throw new Error(
-                        //         'Nie odnaleziono w optimie ani w baselinkerze odpowiadającego produktu',
-                        //     );
-                        // }
                     } else {
                         logger.info(
                             `Produkt optimy: ${JSON.stringify(optimaProduct)}`,
@@ -422,8 +417,6 @@ export default class PackingController {
                         baselinkerCustomFieldsToSend['77990'] =
                             'Allegro One Box: ' + result.suggestedLocker;
                     }
-
-                    // Tutaj można by było rozdzielać na statusy w zależności czy one box czy one kurier tylko z includes wyrzucić box i warunek dodać później w środku
                 } else if (carrierCode?.toLowerCase().includes('orlen')) {
                     const result = calculateParcels(products);
 
@@ -437,11 +430,7 @@ export default class PackingController {
                         baselinkerCustomFieldsToSend['77990'] =
                             'Orlen Paczka: ' + result.suggestedLocker;
                     }
-                } else if (
-                    (carrierCode?.toLowerCase().includes('dpd') &&
-                        carrierCode?.toLowerCase().includes('kurier')) ||
-                    carrierCode?.toLowerCase().includes('dpd pobranie')
-                ) {
+                } else if (carrierCodeToDb === 'dpd') {
                     const result = calculateDpdParcels(products);
 
                     if ('error' in result) {
@@ -459,7 +448,8 @@ export default class PackingController {
                         carrierCode?.toLowerCase().includes('kurier')) ||
                     (order.value.payment_method_cod === '0' &&
                         order.value.delivery_country_code !== 'PL') ||
-                    carrierCode?.toLowerCase() === 'przesyłka kurierska'
+                    carrierCode?.toLowerCase() === 'przesyłka kurierska' ||
+                    carrierCodeToDb === 'gls'
                 ) {
                     const result = calculateGlsParcels(products);
                     wentForGls = true;

@@ -65,10 +65,10 @@ export default class BaselinkerController {
     ): Promise<BaselinkerProduct> {
         try {
             const requestData: RequestData = {
-                method: 'getProductDetails',
+                method: 'getInventoryProductsData',
                 parameters: JSON.stringify({
                     inventory_id: BASELINKER_INVENTORY_ID,
-                    product_id: productId,
+                    products: [productId],
                 }),
             };
 
