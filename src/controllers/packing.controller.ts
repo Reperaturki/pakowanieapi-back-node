@@ -105,6 +105,98 @@ export default class PackingController {
         }
     }
 
+    static async checkDimensions(
+        req: Request,
+        res: Response,
+        next: NextFunction,
+    ) {
+        const { zamowienie } = req.query;
+
+        const baselinkerController = new BaselinkerController();
+        const order = await baselinkerController.fetchOrder(
+            zamowienie as string,
+        );
+        let products: CombinedProductWithAllRequiredData[] = [];
+
+        for (let i = 0; i < order.value.products.length; i++) {
+            const innerProduct = order.value.products[i];
+            const optimaProduct = await OptimaDBController.getProduct(
+                innerProduct.sku,
+            );
+
+            logger.info(
+                `Produkt SKU: ${innerProduct.sku} EAN: ${innerProduct.ean} ID Baselinker: ${innerProduct.product_id}`,
+            );
+
+            if (
+                !optimaProduct ||
+                optimaProduct.length === 0 ||
+                !optimaProduct[0]['Twr_JMWysCm'] ||
+                !optimaProduct[0]['Twr_JMSzerCm'] ||
+                !optimaProduct[0]['Twr_JMDlugCm']
+            ) {
+                const baselinkerProduct =
+                    await baselinkerController.getProductDetailsFromApi(
+                        innerProduct.product_id,
+                    );
+
+                logger.info(
+                    `Produkt baselinker: ${JSON.stringify(baselinkerProduct)}`,
+                );
+
+                if (
+                    !baselinkerProduct ||
+                    !baselinkerProduct.height ||
+                    !baselinkerProduct.width ||
+                    !baselinkerProduct.length ||
+                    !baselinkerProduct.weight
+                ) {
+                    res.status(406).json({
+                        error: 'Invalid product dimensions',
+                    });
+                    return [];
+                }
+
+                const product: CombinedProductWithAllRequiredData = {
+                    sku: innerProduct.sku,
+                    price: innerProduct.price_brutto,
+                    dimentions: [
+                        baselinkerProduct.height,
+                        baselinkerProduct.width,
+                        baselinkerProduct.length,
+                    ].sort((a, b) => b - a),
+                    quantity: innerProduct.quantity,
+                    weight: innerProduct.weight
+                        ? innerProduct.weight
+                        : baselinkerProduct.weight,
+                };
+
+                products.push(product);
+            } else {
+                logger.info(`Produkt optimy: ${JSON.stringify(optimaProduct)}`);
+
+                const product: CombinedProductWithAllRequiredData = {
+                    sku: innerProduct.sku,
+                    dimentions: [
+                        optimaProduct[0]['Twr_JMWysCm'],
+                        optimaProduct[0]['Twr_JMSzerCm'],
+                        optimaProduct[0]['Twr_JMDlugCm'],
+                    ].sort((a, b) => b - a),
+                    weight: optimaProduct[0]['Twr_WagaKG']
+                        ? optimaProduct[0]['Twr_WagaKG']
+                        : innerProduct.weight,
+                    quantity: innerProduct.quantity,
+                    price: innerProduct.price_brutto,
+                };
+
+                products.push(product);
+            }
+        }
+
+        res.sendStatus(200);
+        return products;
+    }
+
     static async createPackageToBeShipped(
         req: Request,
         res: Response,
@@ -225,123 +317,14 @@ export default class PackingController {
                     zamowienie as string,
                 );
 
-                let products: CombinedProductWithAllRequiredData[] = [];
+                let products: CombinedProductWithAllRequiredData[] =
+                    await this.checkDimensions(req, res, next);
 
-                for (let i = 0; i < order.value.products.length; i++) {
-                    const innerProduct = order.value.products[i];
-                    const optimaProduct = await OptimaDBController.getProduct(
-                        innerProduct.sku,
-                    );
-
-                    logger.info(
-                        `Produkt SKU: ${innerProduct.sku} EAN: ${innerProduct.ean} ID Baselinker: ${innerProduct.product_id}`,
-                    );
-
-                    if (
-                        !optimaProduct ||
-                        optimaProduct.length === 0 ||
-                        !optimaProduct[0]['Twr_JMWysCm'] ||
-                        !optimaProduct[0]['Twr_JMSzerCm'] ||
-                        !optimaProduct[0]['Twr_JMDlugCm']
-                    ) {
-                        const baselinkerProduct =
-                            await baselinkerController.getProductDetailsFromApi(
-                                innerProduct.product_id,
-                            );
-
-                        logger.info(
-                            `Produkt baselinker: ${JSON.stringify(
-                                baselinkerProduct,
-                            )}`,
-                        );
-
-                        if (
-                            !baselinkerProduct ||
-                            !baselinkerProduct.height ||
-                            !baselinkerProduct.width ||
-                            !baselinkerProduct.length ||
-                            !baselinkerProduct.weight
-                        ) {
-                            const { BASELINKER_API_TOKEN } = process.env;
-
-                            let baselinkerCustomFieldsToSend = {
-                                '77989': 0,
-                                '77990': 'BŁĄD WYMIARÓW',
-                            };
-
-                            const config = {
-                                headers: {
-                                    'Content-Type':
-                                        'application/x-www-form-urlencoded',
-                                    'X-BLToken': BASELINKER_API_TOKEN,
-                                },
-                            };
-
-                            const requestData = {
-                                method: 'setOrderFields',
-                                parameters: JSON.stringify({
-                                    order_id: zamowienie,
-                                    custom_extra_fields: {
-                                        77989: baselinkerCustomFieldsToSend[
-                                            '77989'
-                                        ],
-                                        77990: baselinkerCustomFieldsToSend[
-                                            '77990'
-                                        ],
-                                    },
-                                }),
-                            };
-
-                            const encodedData =
-                                querystring.stringify(requestData);
-
-                            const response = await axios.post(
-                                'https://api.baselinker.com/connector.php',
-                                encodedData,
-                                config,
-                            );
-
-                            logger.info(JSON.stringify(response.data));
-
-                            return;
-                        }
-
-                        const product: CombinedProductWithAllRequiredData = {
-                            sku: innerProduct.sku,
-                            price: innerProduct.price_brutto,
-                            dimentions: [
-                                baselinkerProduct.height,
-                                baselinkerProduct.width,
-                                baselinkerProduct.length,
-                            ].sort((a, b) => b - a),
-                            quantity: innerProduct.quantity,
-                            weight: innerProduct.weight
-                                ? innerProduct.weight
-                                : baselinkerProduct.weight,
-                        };
-
-                        products.push(product);
-                    } else {
-                        logger.info(
-                            `Produkt optimy: ${JSON.stringify(optimaProduct)}`,
-                        );
-
-                        const product: CombinedProductWithAllRequiredData = {
-                            sku: innerProduct.sku,
-                            dimentions: [
-                                optimaProduct[0]['Twr_JMWysCm'],
-                                optimaProduct[0]['Twr_JMSzerCm'],
-                                optimaProduct[0]['Twr_JMDlugCm'],
-                            ].sort((a, b) => b - a),
-                            weight: optimaProduct[0]['Twr_WagaKG']
-                                ? optimaProduct[0]['Twr_WagaKG']
-                                : innerProduct.weight,
-                            quantity: innerProduct.quantity,
-                            price: innerProduct.price_brutto,
-                        };
-
-                        products.push(product);
-                    }
+                if (products.length === 0) {
+                    res.status(406).json({
+                        error: 'Invalid product dimensions',
+                    });
+                    return;
                 }
 
                 const { BASELINKER_API_TOKEN } = process.env;

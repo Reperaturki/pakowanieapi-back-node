@@ -7,6 +7,7 @@ const packingRouter = Router();
 
 packingRouter.head('/', PackingController.createPackage);
 packingRouter.head('/start', PackingController.startPacking);
+packingRouter.head('/dimensions', PackingController.checkDimensions);
 packingRouter.head('/create', PackingController.createPackageToBeShipped);
 packingRouter.head('/delivered', PackingController.delivered);
 packingRouter.head('/cancel', PackingController.cancelPackage);
