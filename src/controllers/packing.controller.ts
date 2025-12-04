@@ -759,8 +759,6 @@ export default class PackingController {
                 worker = req.query.worker as string;
             }
 
-            let page = req.query.page as string;
-
             const [
                 data,
                 packedOrdersAtAllTimes,
@@ -791,8 +789,6 @@ export default class PackingController {
                     orderBy: {
                         updatedAt: 'asc',
                     },
-                    take: 100,
-                    skip: page ? (parseInt(page, 10) - 1) * 100 : 0,
                 }),
                 prisma.packedOrder.count({ where: { isPacked: true } }),
                 prisma.packedOrder.count({
