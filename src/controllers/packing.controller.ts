@@ -859,7 +859,7 @@ export default class PackingController {
                 return;
             } else if (permissionLevel.includes('warehouse')) {
                 const fourHoursAgo = new Date();
-                fourHoursAgo.setHours(fourHoursAgo.getHours() - 4);
+                fourHoursAgo.setHours(fourHoursAgo.getHours() - 6);
 
                 const [dataWarehouse, countWarehouse] = await Promise.all([
                     prisma.packedOrder.findFirst({
@@ -900,7 +900,7 @@ export default class PackingController {
                 return;
             } else if (permissionLevel.includes('shop')) {
                 const fourHoursAgo = new Date();
-                fourHoursAgo.setHours(fourHoursAgo.getHours() - 4);
+                fourHoursAgo.setHours(fourHoursAgo.getHours() - 6);
                 const [dataShop, countShop] = await Promise.all([
                     prisma.packedOrder.findFirst({
                         where: {
