@@ -155,9 +155,11 @@ export default class PackingController {
                         !baselinkerProduct.length ||
                         !baselinkerProduct.weight
                     ) {
-                        res.status(406).json({
-                            error: 'Invalid product dimensions',
-                        });
+                        if (!asHelper) {
+                            res.status(406).json({
+                                error: 'Invalid product dimensions!',
+                            });
+                        }
                         return [];
                     }
 
