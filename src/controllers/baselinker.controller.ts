@@ -22,15 +22,48 @@ interface RequestData {
 
 export default class BaselinkerController {
     public async fetchOrder(orderId: string): Promise<BaselinkerOrder> {
-        try {
-            const fetchedOrder: BaselinkerOrderProps =
-                await this.getOrderFromApi(orderId);
+        const MAX_RETRIES = 3;
+        const RETRY_DELAY = 250;
 
-            return new BaselinkerOrder(fetchedOrder);
-        } catch (e) {
-            logger.error(e);
-            throw e;
+        for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+            try {
+                const fetchedOrder = await this.getOrderFromApi(orderId);
+
+                if (!fetchedOrder) {
+                    logger.warn(
+                        `fetchOrder(): BL returned an empty response (attempt ${attempt}).`,
+                    );
+                } else if (
+                    !fetchedOrder.products ||
+                    fetchedOrder.products.length === 0
+                ) {
+                    logger.warn(
+                        `fetchOrder(): BL returned order without products (attempt ${attempt}).`,
+                    );
+                } else {
+                    return new BaselinkerOrder(fetchedOrder);
+                }
+
+                if (attempt < MAX_RETRIES) {
+                    await new Promise((r) => setTimeout(r, RETRY_DELAY));
+                    continue;
+                }
+
+                throw new Error(
+                    `Baselinker did not return valid order data after ${MAX_RETRIES} attempts.`,
+                );
+            } catch (e) {
+                logger.error(`fetchOrder() error attempt ${attempt}:`, e);
+
+                if (attempt === MAX_RETRIES) {
+                    throw e;
+                }
+
+                await new Promise((r) => setTimeout(r, RETRY_DELAY));
+            }
         }
+
+        throw new Error('Unexpected error in fetchOrder()');
     }
 
     private async getOrderFromApi(

@@ -206,7 +206,11 @@ export default class PackingController {
             return products;
         } catch (e) {
             logger.error(e);
-            res.status(500).json({ msg: `There was an error: ${e.message}` });
+            if (!asHelper) {
+                res.status(500).json({
+                    msg: `There was an error: ${e.message}`,
+                });
+            }
             return [];
         }
     }
