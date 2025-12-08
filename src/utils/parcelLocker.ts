@@ -1,26 +1,5 @@
 import { CombinedProductWithAllRequiredData } from '../controllers/packing.controller';
 
-const parcelLockerSizes = [
-    {
-        name: 'A',
-        dimensions: [8, 38, 64],
-        maxWeight: 25,
-        maxVolume: 8 * 38 * 64,
-    },
-    {
-        name: 'B',
-        dimensions: [19, 38, 64],
-        maxWeight: 25,
-        maxVolume: 19 * 38 * 64,
-    },
-    {
-        name: 'C',
-        dimensions: [41, 38, 64],
-        maxWeight: 25,
-        maxVolume: 41 * 38 * 64,
-    },
-];
-
 export function canFitInParcelLocker(
     product: { dimentions: number[]; sku: string; price: number },
     locker: { dimensions: number[] },
@@ -131,19 +110,39 @@ export function calculateParcels(
 
     let parcelsNeeded = 0;
 
-    // Szukamy najmniejszej skrytki, do której można zmieścić produkty
-    for (const locker of parcelLockerSizes) {
-        const lockerCapacity = locker.maxVolume * 0.75; // 75% maksymalnej pojemności
-        parcelsNeeded = Math.ceil(totalVolume / lockerCapacity);
+    const lockerOptions = parcelLockerSizes
+        .map((locker) => {
+            const lockerCapacity = locker.maxVolume * 0.75;
 
-        if (
-            parcelsNeeded > 0 &&
-            parcelsNeeded * lockerCapacity >= totalVolume &&
-            products.every((product) => canFitInParcelLocker(product, locker))
-        ) {
-            // Znalazłeś odpowiednią liczbę paczek dla tej skrytki
-            break;
-        }
+            // jeśli produkt nie pasuje wymiarowo -> skrytka odpada
+            const fitsAll = products.every((p) =>
+                canFitInParcelLocker(p, locker),
+            );
+            if (!fitsAll) {
+                return null;
+            }
+
+            const needed = Math.ceil(totalVolume / lockerCapacity);
+
+            return {
+                lockerName: locker.name,
+                locker,
+                parcelsNeeded: needed,
+                lockerCapacity,
+            };
+        })
+        .filter(Boolean);
+
+    if (lockerOptions.length !== 0) {
+        const minParcels = Math.min(
+            ...lockerOptions.map((o) => o!.parcelsNeeded),
+        );
+
+        const bestOption = lockerOptions
+            .filter((o) => o!.parcelsNeeded === minParcels)
+            .sort((a, b) => a!.locker.maxVolume - b!.locker.maxVolume)[0];
+
+        parcelsNeeded = bestOption!.parcelsNeeded;
     }
 
     // Jeśli nie zmieściło się w największej skrytce (C), używamy kolejnych skrytek C
