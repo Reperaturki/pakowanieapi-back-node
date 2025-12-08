@@ -260,6 +260,7 @@ export default class PackingController {
                 carrierCode === 'Allegro Kurier DPD Słowacja' ||
                 carrierCode === 'Allegro Kurier DPD Łotwa' ||
                 carrierCode === 'Allegro Kurier DPD Chorwacja' ||
+                carrierCode === 'Allegro Kurier DPD Węgry' ||
                 carrierCode === 'Kurier DPD' ||
                 carrierCode === 'Kurier DPD pobranie' ||
                 carrierCode === 'Allegro Kurier DHL' ||
