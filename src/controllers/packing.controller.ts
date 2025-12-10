@@ -107,25 +107,23 @@ export default class PackingController {
             const baselinkerController = new BaselinkerController();
             const { zamowienie } = req.query;
 
-            let products: CombinedProductWithAllRequiredData[] =
-                await checkDimensions(zamowienie as string);
+            const result = await checkDimensions(zamowienie as string);
 
-            if (!products || products.length === 0) {
+            if (typeof result === 'string') {
                 res.status(406).json({
-                    msg: 'Dimensions error',
+                    msg: result,
                 });
 
                 baselinkerController.updateOrderCarrierData(
                     zamowienie as string,
                     0,
-                    'Dimsensions error!',
+                    result,
                 );
-
-                return;
-            } else {
-                res.sendStatus(200);
                 return;
             }
+
+            res.sendStatus(200);
+            return;
         } catch (e) {
             logger.error(e);
             res.status(500).json({
