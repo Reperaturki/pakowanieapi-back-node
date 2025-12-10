@@ -6,7 +6,7 @@ import axios from 'axios';
 import queryString from 'querystring';
 import 'dotenv/config';
 import logger from '../utils/logger';
-import { CombinedProductWithAllRequiredData } from './packing.controller';
+import querystring from 'querystring';
 
 const { BASELINKER_API_TOKEN, BASELINKER_INVENTORY_ID } = process.env;
 
@@ -116,6 +116,43 @@ export default class BaselinkerController {
             return response.data.products[
                 productId
             ] as unknown as BaselinkerProduct;
+        } catch (e) {
+            logger.error(e);
+            throw e;
+        }
+    }
+
+    public async updateOrderCarrierData(
+        orderId: string,
+        parcelsAmount: number,
+        carrierName: string,
+    ) {
+        try {
+            let baselinkerCustomFieldsToSend = {
+                '77989': parcelsAmount,
+                '77990': carrierName,
+            };
+
+            const requestData = {
+                method: 'setOrderFields',
+                parameters: JSON.stringify({
+                    order_id: orderId,
+                    custom_extra_fields: {
+                        77989: baselinkerCustomFieldsToSend['77989'],
+                        77990: baselinkerCustomFieldsToSend['77990'],
+                    },
+                }),
+            };
+
+            const encodedData = querystring.stringify(requestData);
+
+            const response = await axios.post(
+                'https://api.baselinker.com/connector.php',
+                encodedData,
+                config,
+            );
+
+            logger.info(JSON.stringify(response.data));
         } catch (e) {
             logger.error(e);
             throw e;

@@ -18,12 +18,10 @@ import { calculateParcels as calculateDpdParcels } from '../utils/dpdCarrier';
 import { calculateParcels as calculateGlsParcels } from '../utils/glsCarrier';
 import { calculateParcels as calculatePacketaParcels } from '../utils/packetaParcelLocker';
 import logger from '../utils/logger';
+import { checkDimensions } from 'utils/packingUtils';
 
 export interface CombinedProductWithAllRequiredData {
     sku: string;
-    // height: number;
-    // width: number;
-    // length: number;
     price: number;
     dimentions: number[];
     weight: number;
@@ -105,115 +103,29 @@ export default class PackingController {
         }
     }
 
-    static async checkDimensions(
+    static async checkDimensionsForBaselinker(
         req: Request,
         res: Response,
         next: NextFunction,
-        asHelper: boolean = false,
     ) {
         try {
             const { zamowienie } = req.query;
 
-            const baselinkerController = new BaselinkerController();
-            const order = await baselinkerController.fetchOrder(
-                zamowienie as string,
-            );
-            let products: CombinedProductWithAllRequiredData[] = [];
+            let products: CombinedProductWithAllRequiredData[] =
+                await checkDimensions(zamowienie as string);
 
-            for (let i = 0; i < order.value.products.length; i++) {
-                const innerProduct = order.value.products[i];
-                const optimaProduct = await OptimaDBController.getProduct(
-                    innerProduct.sku,
-                );
-
-                logger.info(
-                    `Produkt SKU: ${innerProduct.sku} EAN: ${innerProduct.ean} ID Baselinker: ${innerProduct.product_id}`,
-                );
-
-                if (
-                    !optimaProduct ||
-                    optimaProduct.length === 0 ||
-                    !optimaProduct[0]['Twr_JMWysCm'] ||
-                    !optimaProduct[0]['Twr_JMSzerCm'] ||
-                    !optimaProduct[0]['Twr_JMDlugCm']
-                ) {
-                    const baselinkerProduct =
-                        await baselinkerController.getProductDetailsFromApi(
-                            innerProduct.product_id,
-                        );
-
-                    logger.info(
-                        `Produkt baselinker: ${JSON.stringify(
-                            baselinkerProduct,
-                        )}`,
-                    );
-
-                    if (
-                        !baselinkerProduct ||
-                        !baselinkerProduct.height ||
-                        !baselinkerProduct.width ||
-                        !baselinkerProduct.length ||
-                        !baselinkerProduct.weight
-                    ) {
-                        if (!asHelper) {
-                            res.status(406).json({
-                                error: 'Invalid product dimensions!',
-                            });
-                        }
-                        return [];
-                    }
-
-                    const product: CombinedProductWithAllRequiredData = {
-                        sku: innerProduct.sku,
-                        price: innerProduct.price_brutto,
-                        dimentions: [
-                            baselinkerProduct.height,
-                            baselinkerProduct.width,
-                            baselinkerProduct.length,
-                        ].sort((a, b) => b - a),
-                        quantity: innerProduct.quantity,
-                        weight: innerProduct.weight
-                            ? innerProduct.weight
-                            : baselinkerProduct.weight,
-                    };
-
-                    products.push(product);
-                } else {
-                    logger.info(
-                        `Produkt optimy: ${JSON.stringify(optimaProduct)}`,
-                    );
-
-                    const product: CombinedProductWithAllRequiredData = {
-                        sku: innerProduct.sku,
-                        dimentions: [
-                            optimaProduct[0]['Twr_JMWysCm'],
-                            optimaProduct[0]['Twr_JMSzerCm'],
-                            optimaProduct[0]['Twr_JMDlugCm'],
-                        ].sort((a, b) => b - a),
-                        weight: optimaProduct[0]['Twr_WagaKG']
-                            ? optimaProduct[0]['Twr_WagaKG']
-                            : innerProduct.weight,
-                        quantity: innerProduct.quantity,
-                        price: innerProduct.price_brutto,
-                    };
-
-                    products.push(product);
-                }
+            if (!products || products.length === 0) {
+                res.status(406).json({
+                    msg: 'Dimensions error',
+                });
+            } else {
+                res.status(200);
             }
-
-            if (!asHelper) {
-                res.sendStatus(200);
-            }
-
-            return products;
         } catch (e) {
             logger.error(e);
-            if (!asHelper) {
-                res.status(500).json({
-                    msg: `There was an error: ${e.message}`,
-                });
-            }
-            return [];
+            res.status(500).json({
+                msg: `There was an error: ${e.message}`,
+            });
         }
     }
 
@@ -337,14 +249,9 @@ export default class PackingController {
                 );
 
                 let products: CombinedProductWithAllRequiredData[] =
-                    await PackingController.checkDimensions(
-                        req,
-                        res,
-                        next,
-                        true,
-                    );
+                    await checkDimensions(zamowienie as string);
 
-                if (products.length === 0) {
+                if (!products || products.length === 0) {
                     res.status(406).json({
                         error: 'Invalid product dimensions',
                     });
