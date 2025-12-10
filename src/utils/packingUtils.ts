@@ -1,7 +1,234 @@
 import logger from './logger';
-import { CombinedProductWithAllRequiredData } from 'controllers/packing.controller';
-import BaselinkerController from 'controllers/baselinker.controller';
-import OptimaDBController from 'controllers/optimaDB.controller';
+import { CombinedProductWithAllRequiredData } from '../controllers/packing.controller';
+import BaselinkerController from '../controllers/baselinker.controller';
+import OptimaDBController from '../controllers/optimaDB.controller';
+import BaselinkerOrder from '../models/baselinkerOrder';
+import { calculateParcels } from '../utils/parcelLocker';
+import { calculateParcels as calculateMiniCarrierParcels } from '../utils/miniCarrier';
+import { calculateParcels as calculateInPostCarrierParcels } from '../utils/inpostCarrier';
+import { calculateParcels as calculateDpdParcels } from '../utils/dpdCarrier';
+import { calculateParcels as calculateGlsParcels } from '../utils/glsCarrier';
+
+const carrierMap = [
+    {
+        key: 'gls',
+        patterns: [
+            'Kurier GLS',
+            'Przesyłka kurierska',
+            'Kurier GLS pobranie',
+            'Kurier GLS Pobranie',
+            'Allegro Kurier DPD',
+            'Allegro Kurier DPD Czechy',
+            'Allegro Kurier DPD pobranie',
+            'Kurier DPD Pobranie',
+            'Allegro Kurier DPD Słowacja',
+            'Allegro Kurier DPD Łotwa',
+            'Allegro Kurier DPD Chorwacja',
+            'Allegro Kurier DPD Węgry',
+            'Kurier DPD',
+            'Kurier DPD pobranie',
+            'Allegro Kurier DHL',
+            'Allegro Kurier DHL Czechy',
+            'Allegro Kurier DPD (AD)',
+            'Allegro Kurier DPD pobranie (AD)',
+            'Allegro One Punkt, DPD',
+        ],
+        includes: ['gls'],
+    },
+
+    {
+        key: 'dpd',
+        patterns: ['Allegro Odbiór w Punkcie DPD Pickup pobranie'],
+        includes: ['dpd'],
+    },
+
+    {
+        key: 'inpost-kurier',
+        patterns: [
+            'Kurier InPost',
+            'ERLI InPost Kurier - 30 kg',
+            'Kurier InPost Pobranie',
+            'Kurier InPost pobranie',
+        ],
+        includes: ['inpost'],
+    },
+
+    {
+        key: 'inpost-minikurier',
+        patterns: [
+            'Allegro miniKurier24 InPost pobranie',
+            'Allegro miniKurier24 InPost',
+        ],
+        includes: ['minikurier'],
+    },
+
+    {
+        key: 'inpost-paczkomat',
+        patterns: [
+            'ERLI InPost Paczkomaty 24/7 - 25 kg',
+            'Allegro Paczkomaty InPost',
+            'Allegro International Automaty Paczkowe Czechy',
+            'Allegro Paczkomaty InPost pobranie',
+            'Paczkomaty InPost',
+            'Paczkomaty InPost pobranie',
+        ],
+        includes: ['paczkomat'],
+    },
+
+    {
+        key: 'allegro-one-box',
+        patterns: ['Allegro One Box, DPD', 'Allegro One Box, UPS'],
+        includes: ['allegro one box'],
+    },
+
+    {
+        key: 'dhl',
+        patterns: [
+            'Allegro Automat DHL BOX 24/7',
+            'Allegro Odbiór w Punkcie DHL',
+        ],
+        includes: ['dhl'],
+    },
+
+    {
+        key: 'orlen-paczka',
+        patterns: [
+            'Allegro Automat ORLEN Paczka',
+            'Allegro Odbiór w Punkcie ORLEN Paczka',
+        ],
+        includes: ['orlen paczka'],
+    },
+
+    {
+        key: 'ups',
+        patterns: ['Allegro Kurier UPS Słowacja pobranie'],
+        includes: ['ups'],
+    },
+
+    {
+        key: 'olza-logistics',
+        patterns: [
+            'Czechy pobranie (allegro.cz)',
+            'Allegro Kurier DHL Czechy pobranie',
+            'Allegro Kurier DHL Słowacja pobranie',
+            'Allegro Kurier DHL Czechy pobranie (allegro.cz) (PLN)',
+            'Allegro International Kurier Czechy pobranie, InPost (allegro.cz) (CZK)',
+            'Allegro Kurier DPD Czechy pobranie (allegro.cz) (EUR)',
+            'Allegro Kurier DPD Słowacja pobranie (allegro.sk) (CZK)',
+            'Allegro Kurier DHL Słowacja pobranie (allegro.sk) (PLN)',
+            'Allegro International Kurier Słowacja pobranie (allegro.sk) (EUR)',
+            'Allegro Kurier DPD Czechy pobranie (allegro.cz) (PLN)',
+            'Allegro Kurier DPD Słowacja pobranie (allegro.sk) (PLN)',
+            'Allegro Kurier DPD Czechy pobranie (allegro.cz) (HUF)',
+            'Allegro Kurier DPD Słowacja pobranie (allegro.sk) (HUF)',
+            'Czechy pobranie',
+        ],
+        includes: ['olza'],
+    },
+];
+
+export function mapCarrierCode(carrierCode: string): string {
+    const lower = carrierCode.toLowerCase();
+
+    for (const entry of carrierMap) {
+        if (entry.patterns.includes(carrierCode)) return entry.key;
+    }
+
+    for (const entry of carrierMap) {
+        if (entry.includes.some((str) => lower.includes(str))) return entry.key;
+    }
+
+    return carrierCode;
+}
+
+export async function setCarrierInBaselinker(
+    carrierCodeToDb: string,
+    order: BaselinkerOrder,
+    products: CombinedProductWithAllRequiredData[],
+) {
+    const baselinkerController = new BaselinkerController();
+    const orderId = String(order.value.order_id);
+
+    switch (carrierCodeToDb) {
+        case 'inpost-paczkomat': {
+            const result = calculateParcels(products, 25);
+            return baselinkerController.updateOrderCarrierData(
+                orderId,
+                'error' in result ? 0 : result.parcelsNeeded,
+                'error' in result
+                    ? result.message
+                    : `Paczkomat: ${result.suggestedLocker}`,
+            );
+        }
+
+        case 'inpost-minikurier': {
+            const result = calculateMiniCarrierParcels(products);
+            return baselinkerController.updateOrderCarrierData(
+                orderId,
+                'error' in result ? 0 : result.parcelsNeeded,
+                'error' in result ? result.message : result.suggestedCarrier,
+            );
+        }
+
+        case 'inpost-kurier': {
+            const result = calculateInPostCarrierParcels(products);
+            return baselinkerController.updateOrderCarrierData(
+                orderId,
+                'error' in result ? 0 : result.parcelsNeeded,
+                'error' in result ? result.message : result.suggestedCarrier,
+            );
+        }
+
+        case 'allegro-one-box': {
+            const result = calculateParcels(products);
+            return baselinkerController.updateOrderCarrierData(
+                orderId,
+                'error' in result ? 0 : result.parcelsNeeded,
+                'error' in result
+                    ? result.message
+                    : `Allegro One Box: ${result.suggestedLocker}`,
+            );
+        }
+
+        case 'orlen-paczka': {
+            const result = calculateParcels(products);
+            return baselinkerController.updateOrderCarrierData(
+                orderId,
+                'error' in result ? 0 : result.parcelsNeeded,
+                'error' in result
+                    ? result.message
+                    : `Orlen Paczka: ${result.suggestedLocker}`,
+            );
+        }
+
+        case 'dpd': {
+            const result = calculateDpdParcels(products);
+            return baselinkerController.updateOrderCarrierData(
+                orderId,
+                'error' in result ? 0 : result.parcelsNeeded,
+                'error' in result ? result.message : result.suggestedCarrier,
+            );
+        }
+
+        case 'olza-logistics': {
+            const result = calculateGlsParcels(products);
+            return baselinkerController.updateOrderCarrierData(
+                orderId,
+                'error' in result ? 0 : result.parcelsNeeded,
+                'error' in result ? result.message : 'Olza Logistics',
+            );
+        }
+
+        default: {
+            const result = calculateGlsParcels(products);
+            return baselinkerController.updateOrderCarrierData(
+                orderId,
+                'error' in result ? 0 : result.parcelsNeeded,
+                'error' in result ? result.message : result.suggestedCarrier,
+            );
+        }
+    }
+}
 
 export async function checkDimensions(orderId: string) {
     const baselinkerController = new BaselinkerController();

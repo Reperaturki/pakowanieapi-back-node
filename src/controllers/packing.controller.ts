@@ -8,17 +8,12 @@ import {
 } from '../config/socket';
 import 'dotenv/config';
 import BaselinkerController from './baselinker.controller';
-import OptimaDBController from './optimaDB.controller';
-import { calculateParcels } from '../utils/parcelLocker';
-import querystring from 'querystring';
-import axios from 'axios';
-import { calculateParcels as calculateMiniCarrierParcels } from '../utils/miniCarrier';
-import { calculateParcels as calculateInPostCarrierParcels } from '../utils/inpostCarrier';
-import { calculateParcels as calculateDpdParcels } from '../utils/dpdCarrier';
-import { calculateParcels as calculateGlsParcels } from '../utils/glsCarrier';
-import { calculateParcels as calculatePacketaParcels } from '../utils/packetaParcelLocker';
 import logger from '../utils/logger';
-import { checkDimensions } from 'utils/packingUtils';
+import {
+    checkDimensions,
+    mapCarrierCode,
+    setCarrierInBaselinker,
+} from '../utils/packingUtils';
 
 export interface CombinedProductWithAllRequiredData {
     sku: string;
@@ -109,6 +104,7 @@ export default class PackingController {
         next: NextFunction,
     ) {
         try {
+            const baselinkerController = new BaselinkerController();
             const { zamowienie } = req.query;
 
             let products: CombinedProductWithAllRequiredData[] =
@@ -118,14 +114,24 @@ export default class PackingController {
                 res.status(406).json({
                     msg: 'Dimensions error',
                 });
+
+                baselinkerController.updateOrderCarrierData(
+                    zamowienie as string,
+                    0,
+                    'Dimsensions error!',
+                );
+
+                return;
             } else {
-                res.status(200);
+                res.sendStatus(200);
+                return;
             }
         } catch (e) {
             logger.error(e);
             res.status(500).json({
                 msg: `There was an error: ${e.message}`,
             });
+            return;
         }
     }
 
@@ -144,10 +150,6 @@ export default class PackingController {
                 return;
             }
 
-            const carrierCode = req.query.carrier
-                ? (req.query.carrier as string)
-                : undefined;
-
             const exisingOrder = await prisma.packedOrder.findFirst({
                 where: { baselinkerID: zamowienie as string },
             });
@@ -157,74 +159,12 @@ export default class PackingController {
                 return;
             }
 
-            let carrierCodeToDb: string | undefined;
+            const carrierCode = req.query.carrier
+                ? (req.query.carrier as string)
+                : '';
 
-            if (
-                carrierCode === 'Kurier GLS' ||
-                carrierCode === 'Przesyłka kurierska' ||
-                carrierCode === 'Kurier GLS pobranie' ||
-                carrierCode === 'Czechy pobranie' ||
-                carrierCode === 'Kurier GLS Pobranie' ||
-                carrierCode === 'Allegro Kurier DPD' ||
-                carrierCode === 'Allegro Kurier DPD Czechy' ||
-                carrierCode === 'Allegro Kurier DPD pobranie' ||
-                carrierCode === 'Kurier DPD Pobranie' ||
-                carrierCode === 'Allegro Kurier DPD Słowacja' ||
-                carrierCode === 'Allegro Kurier DPD Łotwa' ||
-                carrierCode === 'Allegro Kurier DPD Chorwacja' ||
-                carrierCode === 'Allegro Kurier DPD Węgry' ||
-                carrierCode === 'Kurier DPD' ||
-                carrierCode === 'Kurier DPD pobranie' ||
-                carrierCode === 'Allegro Kurier DHL' ||
-                carrierCode === 'Allegro Kurier DHL Czechy' ||
-                carrierCode === 'Allegro Kurier DPD (AD)' ||
-                carrierCode === 'Allegro Kurier DPD pobranie (AD)' ||
-                carrierCode?.toLowerCase().includes('gls')
-            )
-                carrierCodeToDb = 'gls';
-            else if (
-                carrierCode === 'Allegro One Box, DPD' ||
-                carrierCode ===
-                    'Allegro Odbiór w Punkcie DPD Pickup pobranie' ||
-                carrierCode?.toLowerCase().includes('dpd')
-            )
-                carrierCodeToDb = 'dpd';
-            else if (
-                carrierCode === 'ERLI InPost Paczkomaty 24/7 - 25 kg' ||
-                carrierCode === 'Allegro Paczkomaty InPost' ||
-                carrierCode === 'Kurier InPost' ||
-                carrierCode ===
-                    'Allegro International Automaty Paczkowe Czechy' ||
-                carrierCode === 'ERLI InPost Kurier - 30 kg' ||
-                carrierCode === 'Allegro Paczkomaty InPost pobranie' ||
-                carrierCode === 'Allegro miniKurier24 InPost pobranie' ||
-                carrierCode === 'Allegro miniKurier24 InPost' ||
-                carrierCode === 'Kurier InPost Pobranie' ||
-                carrierCode === 'Kurier InPost pobranie' ||
-                carrierCode?.toLowerCase().includes('inpost')
-            )
-                carrierCodeToDb = 'inpost';
-            else if (
-                carrierCode === 'Allegro Automat DHL BOX 24/7' ||
-                carrierCode === 'Allegro Kurier DHL Czechy pobranie' ||
-                carrierCode === 'Allegro Kurier DHL Słowacja pobranie' ||
-                carrierCode === 'Allegro Odbiór w Punkcie DHL' ||
-                carrierCode?.toLowerCase().includes('dhl')
-            )
-                carrierCodeToDb = 'dhl';
-            else if (
-                carrierCode === 'Allegro Automat ORLEN Paczka' ||
-                carrierCode === 'Allegro Odbiór w Punkcie ORLEN Paczka' ||
-                carrierCode?.toLowerCase().includes('orlen paczka')
-            )
-                carrierCodeToDb = 'orlen paczka';
-            else if (
-                carrierCode === 'Allegro One Box, UPS' ||
-                carrierCode === 'Allegro Kurier UPS Słowacja pobranie' ||
-                carrierCode?.toLowerCase().includes('ups')
-            )
-                carrierCodeToDb = 'ups';
-            else carrierCodeToDb = carrierCode;
+            const carrierCodeToDb: string | undefined =
+                mapCarrierCode(carrierCode);
 
             const orderToBeShipped = await prisma.packedOrder.create({
                 data: {
@@ -258,220 +198,7 @@ export default class PackingController {
                     return;
                 }
 
-                const { BASELINKER_API_TOKEN } = process.env;
-
-                const config = {
-                    headers: {
-                        'Content-Type': 'application/x-www-form-urlencoded',
-                        'X-BLToken': BASELINKER_API_TOKEN,
-                    },
-                };
-
-                let baselinkerCustomFieldsToSend = {
-                    '77989': 0,
-                    '77990': '',
-                };
-
-                let wentForGls = false;
-
-                if (carrierCode?.toLowerCase().includes('paczkomat')) {
-                    const result = calculateParcels(products, 25);
-
-                    if ('error' in result) {
-                        baselinkerCustomFieldsToSend['77989'] = 0;
-                        baselinkerCustomFieldsToSend['77990'] = result.message;
-                    } else {
-                        baselinkerCustomFieldsToSend['77989'] = Number(
-                            result.parcelsNeeded,
-                        );
-                        baselinkerCustomFieldsToSend['77990'] =
-                            'Paczkomat: ' + result.suggestedLocker;
-                    }
-                } else if (carrierCode?.toLowerCase().includes('minikurier')) {
-                    const result = calculateMiniCarrierParcels(products);
-
-                    if ('error' in result) {
-                        baselinkerCustomFieldsToSend['77989'] = 0;
-                        baselinkerCustomFieldsToSend['77990'] = result.message;
-                    } else {
-                        baselinkerCustomFieldsToSend['77989'] = Number(
-                            result.parcelsNeeded,
-                        );
-                        baselinkerCustomFieldsToSend['77990'] =
-                            result.suggestedCarrier;
-                    }
-                } else if (
-                    carrierCode?.toLowerCase().includes('kurier') &&
-                    carrierCode?.toLowerCase().includes('inpost')
-                ) {
-                    const result = calculateInPostCarrierParcels(products);
-
-                    if ('error' in result) {
-                        baselinkerCustomFieldsToSend['77989'] = 0;
-                        baselinkerCustomFieldsToSend['77990'] = result.message;
-                    } else {
-                        baselinkerCustomFieldsToSend['77989'] = Number(
-                            result.parcelsNeeded,
-                        );
-                        baselinkerCustomFieldsToSend['77990'] =
-                            result.suggestedCarrier;
-                    }
-                } else if (
-                    carrierCode?.toLowerCase().includes('allegro') &&
-                    carrierCode?.toLowerCase().includes('one') &&
-                    carrierCode?.toLowerCase().includes('box')
-                ) {
-                    const result = calculateParcels(products);
-
-                    if ('error' in result) {
-                        baselinkerCustomFieldsToSend['77989'] = 0;
-                        baselinkerCustomFieldsToSend['77990'] = result.message;
-                    } else {
-                        baselinkerCustomFieldsToSend['77989'] = Number(
-                            result.parcelsNeeded,
-                        );
-                        baselinkerCustomFieldsToSend['77990'] =
-                            'Allegro One Box: ' + result.suggestedLocker;
-                    }
-                } else if (carrierCode?.toLowerCase().includes('orlen')) {
-                    const result = calculateParcels(products);
-
-                    if ('error' in result) {
-                        baselinkerCustomFieldsToSend['77989'] = 0;
-                        baselinkerCustomFieldsToSend['77990'] = result.message;
-                    } else {
-                        baselinkerCustomFieldsToSend['77989'] = Number(
-                            result.parcelsNeeded,
-                        );
-                        baselinkerCustomFieldsToSend['77990'] =
-                            'Orlen Paczka: ' + result.suggestedLocker;
-                    }
-                } else if (carrierCodeToDb === 'dpd') {
-                    const result = calculateDpdParcels(products);
-
-                    if ('error' in result) {
-                        baselinkerCustomFieldsToSend['77989'] = 0;
-                        baselinkerCustomFieldsToSend['77990'] = result.message;
-                    } else {
-                        baselinkerCustomFieldsToSend['77989'] = Number(
-                            result.parcelsNeeded,
-                        );
-                        baselinkerCustomFieldsToSend['77990'] =
-                            result.suggestedCarrier;
-                    }
-                } else if (
-                    (carrierCode?.toLowerCase().includes('gls') &&
-                        carrierCode?.toLowerCase().includes('kurier')) ||
-                    (order.value.payment_method_cod === '0' &&
-                        order.value.delivery_country_code !== 'PL') ||
-                    carrierCode?.toLowerCase() === 'przesyłka kurierska' ||
-                    carrierCodeToDb === 'gls'
-                ) {
-                    const result = calculateGlsParcels(products);
-                    wentForGls = true;
-
-                    if ('error' in result) {
-                        baselinkerCustomFieldsToSend['77989'] = 0;
-                        baselinkerCustomFieldsToSend['77990'] = result.message;
-                    } else {
-                        baselinkerCustomFieldsToSend['77989'] = Number(
-                            result.parcelsNeeded,
-                        );
-                        baselinkerCustomFieldsToSend['77990'] =
-                            result.suggestedCarrier;
-                    }
-                } else if (
-                    carrierCode?.toLowerCase().includes('poczta') &&
-                    carrierCode?.toLowerCase().includes('polska')
-                ) {
-                    const result = calculatePacketaParcels(products);
-                    if ('error' in result) {
-                        baselinkerCustomFieldsToSend['77989'] = 0;
-                        baselinkerCustomFieldsToSend['77990'] = result.message;
-                    } else {
-                        baselinkerCustomFieldsToSend['77989'] = Number(
-                            result.parcelsNeeded,
-                        );
-                        baselinkerCustomFieldsToSend['77990'] =
-                            'Packeta ' + result.suggestedLocker;
-                    }
-                } else {
-                    if (
-                        order.value.delivery_country_code !== 'PL' &&
-                        order.value.payment_method_cod === '1'
-                    ) {
-                        const result = calculateGlsParcels(products);
-
-                        wentForGls = true;
-
-                        if ('error' in result) {
-                            baselinkerCustomFieldsToSend['77989'] = 0;
-                            baselinkerCustomFieldsToSend['77990'] =
-                                result.message;
-                        } else {
-                            baselinkerCustomFieldsToSend['77989'] = Number(
-                                result.parcelsNeeded,
-                            );
-                            baselinkerCustomFieldsToSend['77990'] =
-                                'Olza Logistics';
-                        }
-                    } else {
-                        const result = calculateGlsParcels(products);
-
-                        wentForGls = true;
-
-                        if ('error' in result) {
-                            baselinkerCustomFieldsToSend['77989'] = 0;
-                            baselinkerCustomFieldsToSend['77990'] =
-                                result.message;
-                        } else {
-                            baselinkerCustomFieldsToSend['77989'] = Number(
-                                result.parcelsNeeded,
-                            );
-                            baselinkerCustomFieldsToSend['77990'] =
-                                result.suggestedCarrier;
-                        }
-                    }
-                }
-
-                if (
-                    baselinkerCustomFieldsToSend['77989'] === 0 &&
-                    !wentForGls
-                ) {
-                    const result = calculateGlsParcels(products);
-
-                    if ('error' in result) {
-                        baselinkerCustomFieldsToSend['77989'] = 0;
-                        baselinkerCustomFieldsToSend['77990'] = result.message;
-                    } else {
-                        baselinkerCustomFieldsToSend['77989'] = Number(
-                            result.parcelsNeeded,
-                        );
-                        baselinkerCustomFieldsToSend['77990'] =
-                            result.suggestedCarrier;
-                    }
-                }
-
-                const requestData = {
-                    method: 'setOrderFields',
-                    parameters: JSON.stringify({
-                        order_id: zamowienie,
-                        custom_extra_fields: {
-                            77989: baselinkerCustomFieldsToSend['77989'],
-                            77990: baselinkerCustomFieldsToSend['77990'],
-                        },
-                    }),
-                };
-
-                const encodedData = querystring.stringify(requestData);
-
-                const response = await axios.post(
-                    'https://api.baselinker.com/connector.php',
-                    encodedData,
-                    config,
-                );
-
-                logger.info(JSON.stringify(response.data));
+                setCarrierInBaselinker(carrierCodeToDb, order, products);
 
                 return;
             } catch (e) {
