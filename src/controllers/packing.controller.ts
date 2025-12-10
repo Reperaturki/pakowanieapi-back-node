@@ -186,10 +186,10 @@ export default class PackingController {
                     zamowienie as string,
                 );
 
-                let products: CombinedProductWithAllRequiredData[] =
+                let products: CombinedProductWithAllRequiredData[] | string =
                     await checkDimensions(zamowienie as string);
 
-                if (!products || products.length === 0) {
+                if (typeof products === 'string') {
                     res.status(406).json({
                         error: 'Invalid product dimensions',
                     });

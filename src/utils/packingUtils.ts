@@ -254,12 +254,16 @@ export async function checkDimensions(
                 !baselinkerProduct.width ||
                 !baselinkerProduct.length
             ) {
-                errorMessages.push(`${innerProduct.sku};Niepoprawne wymiary`);
+                errorMessages.push(
+                    `[Produkt: ${innerProduct.sku};Niepoprawne wymiary]`,
+                );
                 continue;
             }
 
             if (!baselinkerProduct.weight && !innerProduct.weight) {
-                errorMessages.push(`${innerProduct.sku};Niepoprawna waga`);
+                errorMessages.push(
+                    `[Produkt: ${innerProduct.sku};Niepoprawna waga]`,
+                );
                 continue;
             }
 
@@ -309,7 +313,7 @@ export async function checkDimensions(
     }
 
     if (errorMessages.length > 0) {
-        return errorMessages.join(' || ');
+        return errorMessages.join('');
     }
 
     return products;
