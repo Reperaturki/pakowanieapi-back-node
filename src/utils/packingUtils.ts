@@ -32,6 +32,8 @@ const carrierMap = [
             'Allegro Kurier DPD (AD)',
             'Allegro Kurier DPD pobranie (AD)',
             'Allegro One Punkt, DPD',
+            'DPD Pobranie',
+            'Allegro Kurier DHL (AD)',
             'Allegro Automat DHL BOX 24/7',
             'Allegro Odbiór w Punkcie DHL',
         ],
