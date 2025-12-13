@@ -32,6 +32,10 @@ const carrierMap = [
             'Allegro Kurier DPD (AD)',
             'Allegro Kurier DPD pobranie (AD)',
             'Allegro One Punkt, DPD',
+            'DPD Pobranie',
+            'Allegro Kurier DHL (AD)',
+            'Allegro Automat DHL BOX 24/7',
+            'Allegro Odbiór w Punkcie DHL',
         ],
         includes: ['gls'],
     },
@@ -82,27 +86,12 @@ const carrierMap = [
     },
 
     {
-        key: 'dhl',
-        patterns: [
-            'Allegro Automat DHL BOX 24/7',
-            'Allegro Odbiór w Punkcie DHL',
-        ],
-        includes: ['dhl'],
-    },
-
-    {
         key: 'orlen-paczka',
         patterns: [
             'Allegro Automat ORLEN Paczka',
             'Allegro Odbiór w Punkcie ORLEN Paczka',
         ],
         includes: ['orlen paczka'],
-    },
-
-    {
-        key: 'ups',
-        patterns: ['Allegro Kurier UPS Słowacja pobranie'],
-        includes: ['ups'],
     },
 
     {
@@ -122,6 +111,7 @@ const carrierMap = [
             'Allegro Kurier DPD Czechy pobranie (allegro.cz) (HUF)',
             'Allegro Kurier DPD Słowacja pobranie (allegro.sk) (HUF)',
             'Czechy pobranie',
+            'Allegro Kurier UPS Słowacja pobranie',
         ],
         includes: ['olza'],
     },
@@ -232,10 +222,11 @@ export async function setCarrierInBaselinker(
 
 export async function checkDimensions(
     orderId: string,
-): Promise<CombinedProductWithAllRequiredData[]> {
+): Promise<CombinedProductWithAllRequiredData[] | string> {
     const baselinkerController = new BaselinkerController();
     const order = await baselinkerController.fetchOrder(orderId);
     let products: CombinedProductWithAllRequiredData[] = [];
+    let errorMessages: string[] = [];
 
     for (let i = 0; i < order.value.products.length; i++) {
         const innerProduct = order.value.products[i];
@@ -259,19 +250,28 @@ export async function checkDimensions(
                     innerProduct.product_id,
                 );
 
-            logger.info(
-                `Produkt baselinker: ${JSON.stringify(baselinkerProduct)}`,
-            );
-
             if (
                 !baselinkerProduct ||
                 !baselinkerProduct.height ||
                 !baselinkerProduct.width ||
-                !baselinkerProduct.length ||
-                !baselinkerProduct.weight
+                !baselinkerProduct.length
             ) {
-                return [];
+                errorMessages.push(
+                    `[Produkt: ${innerProduct.sku};Niepoprawne wymiary]`,
+                );
+                continue;
             }
+
+            if (!baselinkerProduct.weight && !innerProduct.weight) {
+                errorMessages.push(
+                    `[Produkt: ${innerProduct.sku};Niepoprawna waga]`,
+                );
+                continue;
+            }
+
+            logger.info(
+                `Produkt baselinker: ${JSON.stringify(baselinkerProduct)}`,
+            );
 
             const product: CombinedProductWithAllRequiredData = {
                 sku: innerProduct.sku,
@@ -291,6 +291,11 @@ export async function checkDimensions(
         } else {
             logger.info(`Produkt optimy: ${JSON.stringify(optimaProduct)}`);
 
+            if (!optimaProduct[0]['Twr_WagaKG'] && !innerProduct.weight) {
+                errorMessages.push(`${innerProduct.sku};Niepoprawna waga`);
+                continue; // Kontynuuj sprawdzanie innych produktów
+            }
+
             const product: CombinedProductWithAllRequiredData = {
                 sku: innerProduct.sku,
                 dimentions: [
@@ -307,6 +312,10 @@ export async function checkDimensions(
 
             products.push(product);
         }
+    }
+
+    if (errorMessages.length > 0) {
+        return errorMessages.join('');
     }
 
     return products;
