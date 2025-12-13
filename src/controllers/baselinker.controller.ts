@@ -122,6 +122,33 @@ export default class BaselinkerController {
         }
     }
 
+    public async getProducstDetailsFromApi(
+        productsId: string[],
+    ): Promise<Record<string, BaselinkerProduct>> {
+        try {
+            const requestData: RequestData = {
+                method: 'getInventoryProductsData',
+                parameters: JSON.stringify({
+                    inventory_id: BASELINKER_INVENTORY_ID,
+                    products: productsId,
+                }),
+            };
+
+            const encodedData = queryString.encode(requestData);
+
+            const response = await axios.post(
+                'https://api.baselinker.com/connector.php',
+                encodedData,
+                config,
+            );
+
+            return response.data.products;
+        } catch (e) {
+            logger.error(e);
+            throw e;
+        }
+    }
+
     public async updateOrderCarrierData(
         orderId: string,
         parcelsAmount: number,

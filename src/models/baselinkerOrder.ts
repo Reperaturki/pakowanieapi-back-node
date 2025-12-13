@@ -28,6 +28,7 @@ export interface BaselinkerProduct {
     width: number;
     length: number;
     bundle_id: number;
+    images: Record<string, string> | null;
 }
 
 export interface BaselinkerOrderProps {

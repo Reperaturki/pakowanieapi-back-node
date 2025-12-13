@@ -230,7 +230,9 @@ export async function setCarrierInBaselinker(
     }
 }
 
-export async function checkDimensions(orderId: string) {
+export async function checkDimensions(
+    orderId: string,
+): Promise<CombinedProductWithAllRequiredData[]> {
     const baselinkerController = new BaselinkerController();
     const order = await baselinkerController.fetchOrder(orderId);
     let products: CombinedProductWithAllRequiredData[] = [];
@@ -308,4 +310,23 @@ export async function checkDimensions(orderId: string) {
     }
 
     return products;
+}
+
+export async function fetchOrderWithProductImages(baselinkerID: string) {
+    const baselinkerController = new BaselinkerController();
+    const order = await baselinkerController.fetchOrder(baselinkerID);
+
+    const productsId = order.value.products.map((p) => p.product_id);
+
+    const productsDetails =
+        await baselinkerController.getProducstDetailsFromApi(productsId);
+
+    for (const product of order.value.products) {
+        const details = productsDetails[product.product_id];
+        if (details?.images) {
+            product.images = details.images;
+        }
+    }
+
+    return order.value;
 }

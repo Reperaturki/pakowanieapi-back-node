@@ -11,9 +11,11 @@ import BaselinkerController from './baselinker.controller';
 import logger from '../utils/logger';
 import {
     checkDimensions,
+    fetchOrderWithProductImages,
     mapCarrierCode,
     setCarrierInBaselinker,
 } from '../utils/packingUtils';
+import { BaselinkerProduct } from '../models/baselinkerOrder';
 
 export interface CombinedProductWithAllRequiredData {
     sku: string;
@@ -472,6 +474,7 @@ export default class PackingController {
         try {
             // @ts-expect-error
             const { permissionLevel } = req.user;
+            const baselinkerController = new BaselinkerController();
 
             if (permissionLevel.includes('admin')) {
                 const [dataAdmin, countAdmin] = await Promise.all([
@@ -530,11 +533,22 @@ export default class PackingController {
                     }),
                 ]);
 
-                res.status(200).json({
+                if (dataWarehouse) {
+                    const orderDetails = await fetchOrderWithProductImages(
+                        dataWarehouse.baselinkerID,
+                    );
+
+                    return res.status(200).json({
+                        data: [dataWarehouse],
+                        orderDetails,
+                        count: countWarehouse,
+                    });
+                }
+
+                return res.status(200).json({
                     data: [dataWarehouse],
                     count: countWarehouse,
                 });
-                return;
             } else if (permissionLevel.includes('shop')) {
                 const fourHoursAgo = new Date();
                 fourHoursAgo.setHours(fourHoursAgo.getHours() - 6);
@@ -570,8 +584,22 @@ export default class PackingController {
                     }),
                 ]);
 
-                res.status(200).json({ data: [dataShop], count: countShop });
-                return;
+                if (dataShop) {
+                    const orderDetails = await fetchOrderWithProductImages(
+                        dataShop.baselinkerID,
+                    );
+
+                    return res.status(200).json({
+                        data: [dataShop],
+                        orderDetails,
+                        count: countShop,
+                    });
+                }
+
+                return res.status(200).json({
+                    data: [dataShop],
+                    count: countShop,
+                });
             } else {
                 res.status(400).json({ msg: 'Something went wrong' });
                 return;
