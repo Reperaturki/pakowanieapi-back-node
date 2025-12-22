@@ -31,15 +31,20 @@ const carrierMap = [
             'Allegro Kurier DHL Czechy',
             'Allegro Kurier DPD (AD)',
             'Allegro Kurier DPD pobranie (AD)',
+            'Allegro Automaty Paczkowe DPD (AD)',
             'Allegro One Punkt, DPD',
             'DPD Pobranie',
             'ERLI DPD Kurier - 10 kg',
             'DPD',
             'Allegro Kurier DHL (AD)',
             'Allegro Automat DHL BOX 24/7',
+            'Allegro Automat DHL BOX 24/7 (AD)',
+            'Allegro Kurier DHL Słowacja',
+            'Allegro Kurier DHL Węgry',
             'Allegro Odbiór w Punkcie DHL',
             'Allegro Automaty Paczkowe DHL Słowacja',
             'Allegro International Automaty Paczkowe Czechy',
+            'Allegro Odbiór w Punkcie DHL Słowacja',
         ],
         includes: ['gls'],
     },
@@ -115,6 +120,11 @@ const carrierMap = [
             'Allegro Kurier DPD Słowacja pobranie (allegro.sk) (HUF)',
             'Czechy pobranie',
             'Allegro Kurier UPS Słowacja pobranie',
+            'Allegro Kurier DHL Węgry pobranie',
+            'Allegro Kurier DPD Słowacja pobranie',
+            'Allegro Kurier DPD Węgry pobranie',
+            'Courier COD',
+            'Courier',
         ],
         includes: ['olza'],
     },
@@ -325,20 +335,24 @@ export async function checkDimensions(
 }
 
 export async function fetchOrderWithProductImages(baselinkerID: string) {
-    const baselinkerController = new BaselinkerController();
-    const order = await baselinkerController.fetchOrder(baselinkerID);
+    try {
+        const baselinkerController = new BaselinkerController();
+        const order = await baselinkerController.fetchOrder(baselinkerID);
 
-    const productsId = order.value.products.map((p) => p.product_id);
+        const productsId = order.value.products.map((p) => p.product_id);
 
-    const productsDetails =
-        await baselinkerController.getProducstDetailsFromApi(productsId);
+        const productsDetails =
+            await baselinkerController.getProducstDetailsFromApi(productsId);
 
-    for (const product of order.value.products) {
-        const details = productsDetails[product.product_id];
-        if (details?.images) {
-            product.images = details.images;
+        for (const product of order.value.products) {
+            const details = productsDetails[product.product_id];
+            if (details?.images) {
+                product.images = details.images;
+            }
         }
-    }
 
-    return order.value;
+        return order.value;
+    } catch (e) {
+        return null;
+    }
 }
