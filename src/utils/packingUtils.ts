@@ -215,7 +215,7 @@ export async function setCarrierInBaselinker(
 
         case 'olza-logistics': {
             const result = calculateGlsParcels(products);
-            return baselinkerController.updateOrderCarrierData(
+            baselinkerController.updateOrderCarrierData(
                 orderId,
                 'error' in result ? 0 : result.parcelsNeeded,
                 'error' in result ? result.message : 'Olza Logistics',
@@ -289,7 +289,7 @@ export async function checkDimensions(
             const product: CombinedProductWithAllRequiredData = {
                 sku: innerProduct.sku,
                 price: innerProduct.price_brutto,
-                dimentions: [
+                dimensions: [
                     baselinkerProduct.height,
                     baselinkerProduct.width,
                     baselinkerProduct.length,
@@ -311,7 +311,7 @@ export async function checkDimensions(
 
             const product: CombinedProductWithAllRequiredData = {
                 sku: innerProduct.sku,
-                dimentions: [
+                dimensions: [
                     optimaProduct[0]['Twr_JMWysCm'],
                     optimaProduct[0]['Twr_JMSzerCm'],
                     optimaProduct[0]['Twr_JMDlugCm'],

@@ -7,6 +7,16 @@ export type CustomExtraFields = {
     [id: string]: string | CustomExtraFieldFile;
 };
 
+export interface GetNewReceiptsResponse {
+    receipts: [
+        {
+            receipt_id: number;
+            receipt_full_nr: string;
+            order_id: number;
+        },
+    ];
+}
+
 export interface BaselinkerProduct {
     storage: string;
     storage_id: number;

@@ -15,12 +15,11 @@ import {
     mapCarrierCode,
     setCarrierInBaselinker,
 } from '../utils/packingUtils';
-import { BaselinkerProduct } from '../models/baselinkerOrder';
 
 export interface CombinedProductWithAllRequiredData {
     sku: string;
     price: number;
-    dimentions: number[];
+    dimensions: number[];
     weight: number;
     quantity: number;
 }
