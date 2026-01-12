@@ -42,8 +42,6 @@ export default class GLSController {
         try {
             const client = await this.getClient();
 
-            const today = new Date().toISOString().slice(0, 10);
-
             const boxData: adePreparingBox_Insert_Request = {
                 session: sessionId,
                 consign_prep_data: {
@@ -56,7 +54,6 @@ export default class GLSController {
                     references: clientNameSurname,
                     quantity: 1,
                     weight: parcelWeight > 30 ? 30 : parcelWeight,
-                    date: today,
                 },
             };
 

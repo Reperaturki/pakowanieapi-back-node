@@ -41,11 +41,7 @@ export default class DocsController {
                 return;
             }
 
-            await baselinkerController.setOrderShippingLabel(
-                order,
-                products,
-                newestReceiptId,
-            );
+            await baselinkerController.setOrderShippingLabel(order, products);
 
             res.status(200).json({
                 message: 'Shipping label created',

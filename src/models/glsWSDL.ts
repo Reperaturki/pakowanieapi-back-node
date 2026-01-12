@@ -18,7 +18,6 @@ interface consign_prep_data {
     references: string;
     quantity: number;
     weight: number;
-    date: string;
 }
 
 export interface adePreparingBox_GetConsignLabels_Request {

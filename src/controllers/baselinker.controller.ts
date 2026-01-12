@@ -250,7 +250,6 @@ export default class BaselinkerController {
     public async setOrderShippingLabel(
         orderDetails: BaselinkerOrder,
         orderProducts: CombinedProductWithAllRequiredData[],
-        receipt_Id: string,
     ) {
         try {
             let parcelWeight: number = 0;
@@ -270,11 +269,15 @@ export default class BaselinkerController {
             );
 
             const requestData: RequestData = {
-                method: 'addOrderReceiptFile',
+                method: 'setOrderFields',
                 parameters: JSON.stringify({
-                    receipt_id: receipt_Id,
-                    file: `data:${parcelLabel}`,
-                    external_receipt_number: 'OLZA_LIST',
+                    order_id: orderDetails.value.order_id,
+                    custom_extra_fields: {
+                        79845: {
+                            title: 'List przewozowy - Cieszyn',
+                            file: `data:${parcelLabel}`,
+                        },
+                    },
                 }),
             };
 
