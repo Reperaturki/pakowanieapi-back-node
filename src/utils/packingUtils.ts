@@ -218,7 +218,7 @@ export async function setCarrierInBaselinker(
             baselinkerController.updateOrderCarrierData(
                 orderId,
                 'error' in result ? 0 : result.parcelsNeeded,
-                'error' in result ? result.message : 'Olza Logistics',
+                'error' in result ? result.message : 'Olza Logistic',
             );
         }
 

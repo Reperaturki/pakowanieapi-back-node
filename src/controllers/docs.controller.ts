@@ -22,12 +22,6 @@ export default class DocsController {
 
             const baselinkerController = new BaselinkerController();
 
-            const newestReceiptId = await baselinkerController.getNewestReceipt(
-                zamowienie as string,
-            );
-
-            //await baselinkerController.setOrderReceipt(newestReceiptId);
-
             const order = await baselinkerController.fetchOrder(
                 zamowienie as string,
             );
