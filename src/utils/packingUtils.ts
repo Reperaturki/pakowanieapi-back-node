@@ -37,8 +37,6 @@ const carrierMap = [
             'ERLI DPD Kurier - 10 kg',
             'DPD',
             'Allegro Kurier DHL (AD)',
-            'Allegro Automat DHL BOX 24/7',
-            'Allegro Automat DHL BOX 24/7 (AD)',
             'Allegro Kurier DHL Słowacja',
             'Allegro Kurier DHL Węgry',
             'Allegro Odbiór w Punkcie DHL',
@@ -89,7 +87,12 @@ const carrierMap = [
 
     {
         key: 'allegro-one-box',
-        patterns: ['Allegro One Box, DPD', 'Allegro One Box, UPS'],
+        patterns: [
+            'Allegro One Box, DPD',
+            'Allegro One Box, UPS',
+            'Allegro Automat DHL BOX 24/7',
+            'Allegro Automat DHL BOX 24/7 (AD)',
+        ],
         includes: ['allegro one box'],
     },
 
