@@ -2,13 +2,13 @@ import { CombinedProductWithAllRequiredData } from '../controllers/packing.contr
 import logger from './logger';
 
 export function canFitInDpdCarrier(product: {
-    dimentions: number[];
+    dimensions: number[];
     sku: string;
     price: number;
 }): boolean {
     if (product.sku === '' && product.price <= 0) return true;
 
-    const sortedProductDimentions = [...product.dimentions].sort(
+    const sortedProductDimentions = [...product.dimensions].sort(
         (a, b) => b - a,
     );
 
@@ -43,16 +43,16 @@ export function calculateParcels(
 
     for (const product of products) {
         if (
-            !product.dimentions ||
-            product.dimentions.length !== 3 ||
-            product.dimentions.some((dim) => dim <= 0)
+            !product.dimensions ||
+            product.dimensions.length !== 3 ||
+            product.dimensions.some((dim) => dim <= 0)
         ) {
             return {
                 error: true,
                 message: `Produkt ${
                     product.sku
                 } ma niepoprawne wymiary: ${JSON.stringify(
-                    product.dimentions,
+                    product.dimensions,
                 )}`,
             };
         }
@@ -69,7 +69,7 @@ export function calculateParcels(
                 error: true,
                 message: `Produkt ${
                     product.sku
-                } o wymiarach ${product.dimentions.join(
+                } o wymiarach ${product.dimensions.join(
                     'x',
                 )} nie zmieści się do paczki kuriera DPD.`,
             };
@@ -78,17 +78,17 @@ export function calculateParcels(
         totalWeight += product.weight * product.quantity;
 
         const volume =
-            product.dimentions.reduce((a, b) => a * b) * product.quantity;
+            product.dimensions.reduce((a, b) => a * b) * product.quantity;
         productVolumes.push(volume);
         totalVolume += volume;
 
-        logger.info(`Wymiary produktu: ${product.dimentions}`);
+        logger.info(`Wymiary produktu: ${product.dimensions}`);
 
         logger.info(
             `Łączna suma boków produktu: ${
-                (product.dimentions[0] +
-                    product.dimentions[1] +
-                    product.dimentions[2]) *
+                (product.dimensions[0] +
+                    product.dimensions[1] +
+                    product.dimensions[2]) *
                 product.quantity
             }`,
         );

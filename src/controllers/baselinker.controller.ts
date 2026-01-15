@@ -1,4 +1,5 @@
 import BaselinkerOrder, {
+    GetNewReceiptsResponse,
     type BaselinkerOrderProps,
 } from '../models/baselinkerOrder';
 import { BaselinkerProduct } from '../models/baselinkerOrder';
@@ -7,6 +8,8 @@ import queryString from 'querystring';
 import 'dotenv/config';
 import logger from '../utils/logger';
 import querystring from 'querystring';
+import GLSController from './gls.controller';
+import { CombinedProductWithAllRequiredData } from './packing.controller';
 
 const { BASELINKER_API_TOKEN, BASELINKER_INVENTORY_ID } = process.env;
 
@@ -183,6 +186,118 @@ export default class BaselinkerController {
         } catch (e) {
             logger.error(e);
             throw e;
+        }
+    }
+
+    public async getNewestReceipt(orderId: string) {
+        const requestData: RequestData = {
+            method: 'getReceipts',
+            parameters: JSON.stringify({
+                series_id: 0,
+                id_from: 1,
+            }),
+        };
+
+        const encodedData = queryString.encode(requestData);
+
+        const response = await axios.post(
+            'https://api.baselinker.com/connector.php',
+            encodedData,
+            config,
+        );
+
+        const data = response.data as GetNewReceiptsResponse;
+
+        if (!data.receipts || data.receipts.length < 1) {
+            throw new Error('Empty list of receipts');
+        }
+
+        const receipt = data.receipts.find(
+            (o) => o.order_id === Number(orderId),
+        );
+
+        if (!receipt) {
+            throw new Error('Receipt with provided order_id not found');
+        }
+
+        return receipt.receipt_id as unknown as string;
+    }
+
+    public async setOrderReceipt(receiptId: string) {
+        const unixTime = Math.floor(Date.now() / 1000);
+
+        const requestData: RequestData = {
+            method: 'setOrderReceipt',
+            parameters: JSON.stringify({
+                receipt_id: receiptId,
+                date: unixTime,
+            }),
+        };
+
+        const encodedData = queryString.encode(requestData);
+
+        const response = await axios.post(
+            'https://api.baselinker.com/connector.php',
+            encodedData,
+            config,
+        );
+
+        if (response.data.status !== 'SUCCESS') {
+            throw new Error('Setting order receipt failed');
+        }
+    }
+
+    public async setOrderShippingLabel(
+        orderDetails: BaselinkerOrder,
+        orderProducts: CombinedProductWithAllRequiredData[],
+    ) {
+        try {
+            let parcelWeight: number = 0;
+            orderProducts.forEach((product) => {
+                parcelWeight += product.weight * product.quantity;
+            });
+            const GLS_Controller = new GLSController();
+            const sessionId = await GLS_Controller.loginUser();
+            const parcelId = await GLS_Controller.insertPreparingBox(
+                sessionId,
+                orderDetails.value.invoice_fullname,
+                parcelWeight,
+            );
+            const parcelLabel = await GLS_Controller.getConsignLabel(
+                sessionId,
+                parcelId,
+            );
+
+            const requestData: RequestData = {
+                method: 'setOrderFields',
+                parameters: JSON.stringify({
+                    order_id: orderDetails.value.order_id,
+                    custom_extra_fields: {
+                        79845: {
+                            title: 'List przewozowy - Cieszyn',
+                            file: `data:${parcelLabel}`,
+                        },
+                    },
+                }),
+            };
+
+            const encodedData = queryString.encode(requestData);
+
+            const response = await axios.post(
+                'https://api.baselinker.com/connector.php',
+                encodedData,
+                config,
+            );
+
+            if (response.data.status !== 'SUCCESS') {
+                throw new Error(
+                    'Baselinker error while uploading the shipping label',
+                );
+            }
+        } catch (e) {
+            throw new Error(
+                `Error occurred while setting parcel shipping label: ${e}`,
+            );
         }
     }
 }

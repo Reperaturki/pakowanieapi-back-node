@@ -1,12 +1,12 @@
 import { CombinedProductWithAllRequiredData } from '../controllers/packing.controller';
 
 export function canFitInParcelLocker(
-    product: { dimentions: number[]; sku: string; price: number },
+    product: { dimensions: number[]; sku: string; price: number },
     locker: { dimensions: number[] },
 ): boolean {
     if (product.sku === '' && product.price <= 0) return true;
 
-    const sortedProductDimensions = [...product.dimentions].sort(
+    const sortedProductDimensions = [...product.dimensions].sort(
         (a, b) => b - a,
     ); // Sortuj malejąco
     const sortedLockerDimensions = [...locker.dimensions].sort((a, b) => b - a); // Sortuj malejąco
@@ -61,9 +61,9 @@ export function calculateParcels(
     // Oblicz objętość i wagę wszystkich produktów
     for (const product of products) {
         if (
-            !product.dimentions ||
-            product.dimentions.length !== 3 ||
-            product.dimentions.some((dim) => dim <= 0)
+            !product.dimensions ||
+            product.dimensions.length !== 3 ||
+            product.dimensions.some((dim) => dim <= 0)
         ) {
             return {
                 error: true,
@@ -83,7 +83,7 @@ export function calculateParcels(
         }
 
         const productVolume =
-            product.dimentions.reduce((a, b) => a * b) * product.quantity;
+            product.dimensions.reduce((a, b) => a * b) * product.quantity;
         totalVolume += productVolume;
         totalWeight += product.weight * product.quantity;
 
@@ -96,7 +96,7 @@ export function calculateParcels(
                 error: true,
                 message: `Produkt ${
                     product.sku
-                } o wymiarach ${product.dimentions.join(
+                } o wymiarach ${product.dimensions.join(
                     'x',
                 )} nie zmieści się do automatu paczkowego.`,
             };
