@@ -218,7 +218,7 @@ export async function setCarrierInBaselinker(
 
         case 'olza-logistics': {
             const result = calculateGlsParcels(products);
-            baselinkerController.updateOrderCarrierData(
+            return baselinkerController.updateOrderCarrierData(
                 orderId,
                 'error' in result ? 0 : result.parcelsNeeded,
                 'error' in result ? result.message : 'Olza Logistic',
