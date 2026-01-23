@@ -25,3 +25,7 @@ export interface adePreparingBox_GetConsignLabels_Request {
     id: string;
     mode: string;
 }
+
+export interface adeLogoutRequest {
+    session: string;
+}

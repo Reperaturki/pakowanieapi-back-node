@@ -109,8 +109,6 @@ const carrierMap = [
         key: 'olza-logistics',
         patterns: [
             'Czechy pobranie (allegro.cz)',
-            'Allegro Kurier DHL Czechy pobranie',
-            'Allegro Kurier DHL Słowacja pobranie',
             'Allegro Kurier DHL Czechy pobranie (allegro.cz) (PLN)',
             'Allegro International Kurier Czechy pobranie, InPost (allegro.cz) (CZK)',
             'Allegro Kurier DPD Czechy pobranie (allegro.cz) (EUR)',
@@ -365,4 +363,12 @@ export async function fetchOrderWithProductImages(baselinkerID: string) {
     } catch (e) {
         return null;
     }
+}
+
+export function calculateOrderWeight(products: CombinedProductWithAllRequiredData[]) {
+    let weight = 0;
+    for (const product of products) {
+        weight += product.weight * product.quantity;
+    }
+    return weight;
 }

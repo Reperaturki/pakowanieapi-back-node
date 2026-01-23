@@ -248,30 +248,14 @@ export default class BaselinkerController {
     }
 
     public async setOrderShippingLabel(
-        orderDetails: BaselinkerOrder,
-        orderProducts: CombinedProductWithAllRequiredData[],
+        parcelLabel: string,
+        orderId: number,
     ) {
         try {
-            let parcelWeight: number = 0;
-            orderProducts.forEach((product) => {
-                parcelWeight += product.weight * product.quantity;
-            });
-            const GLS_Controller = new GLSController();
-            const sessionId = await GLS_Controller.loginUser();
-            const parcelId = await GLS_Controller.insertPreparingBox(
-                sessionId,
-                orderDetails.value.invoice_fullname,
-                parcelWeight,
-            );
-            const parcelLabel = await GLS_Controller.getConsignLabel(
-                sessionId,
-                parcelId,
-            );
-
             const requestData: RequestData = {
                 method: 'setOrderFields',
                 parameters: JSON.stringify({
-                    order_id: orderDetails.value.order_id,
+                    order_id: orderId,
                     custom_extra_fields: {
                         79845: {
                             title: 'List przewozowy - Cieszyn',

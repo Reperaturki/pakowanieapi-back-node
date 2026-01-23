@@ -2,6 +2,7 @@ import {
     adeLoginRequest,
     adePreparingBox_Insert_Request,
     adePreparingBox_GetConsignLabels_Request,
+    adeLogoutRequest,
 } from '../models/glsWSDL';
 import * as soap from 'soap';
 
@@ -35,30 +36,13 @@ export default class GLSController {
     }
 
     public async insertPreparingBox(
-        sessionId: string,
-        clientNameSurname: string,
-        parcelWeight: number,
+        requestData: adePreparingBox_Insert_Request,
     ) {
         try {
             const client = await this.getClient();
 
-            const boxData: adePreparingBox_Insert_Request = {
-                session: sessionId,
-                consign_prep_data: {
-                    rname1: 'Olza Logistic - Reperaturki.pl',
-                    rcountry: 'PL',
-                    rzipcode: '43-419',
-                    rcity: 'HAZLACH',
-                    rstreet: 'Cieszyńska 11',
-                    rphone: '+48334457030',
-                    references: clientNameSurname,
-                    quantity: 1,
-                    weight: parcelWeight > 30 ? 30 : parcelWeight,
-                },
-            };
-
             const [adePreparingBox_Insert_Response] =
-                await client.adePreparingBox_InsertAsync(boxData);
+                await client.adePreparingBox_InsertAsync(requestData);
             const parcelId = adePreparingBox_Insert_Response.return.id;
 
             return parcelId;
@@ -85,6 +69,21 @@ export default class GLSController {
             return labelBase64;
         } catch (e) {
             throw new Error(`GLS | Error while gettingLabel ${e}`);
+        }
+    }
+    
+    public async logoutUser(sessionId: string) {
+        try {
+            const client = await this.getClient();
+
+            const logoutData: adeLogoutRequest = {
+                session: sessionId,
+            };
+
+            await client.adeLogoutAsync(logoutData);
+
+        } catch (e) {
+            throw new Error(`GLS | Error while logging out user ${e}`);
         }
     }
 }
