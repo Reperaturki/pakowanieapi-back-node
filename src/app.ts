@@ -63,8 +63,8 @@ app.use(
         proxy: NODE_ENV !== 'development',
         name: 'sid',
         cookie: {
-            sameSite: 'strict',
-            secure: NODE_ENV === 'development' ? false : true,
+            sameSite: NODE_ENV === 'development' ? 'lax' : 'none',
+            secure: NODE_ENV !== 'development',
             domain: NODE_ENV === 'development' ? undefined : SID_COOKIE_DOMAIN,
         },
         secret: SECRET ? SECRET : 'secret',
