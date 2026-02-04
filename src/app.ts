@@ -39,7 +39,7 @@ const corsOptions: cors.CorsOptions = {
 };
 
 if (NODE_ENV !== 'development') {
-    app.set('trust proxy', 1);
+    app.set('trust proxy', true);
 
     if (!SECRET) {
         throw new Error(
