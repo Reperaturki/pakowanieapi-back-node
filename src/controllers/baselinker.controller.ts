@@ -8,8 +8,6 @@ import queryString from 'querystring';
 import 'dotenv/config';
 import logger from '../utils/logger';
 import querystring from 'querystring';
-import GLSController from './gls.controller';
-import { CombinedProductWithAllRequiredData } from './packing.controller';
 
 const { BASELINKER_API_TOKEN, BASELINKER_INVENTORY_ID } = process.env;
 
@@ -247,10 +245,7 @@ export default class BaselinkerController {
         }
     }
 
-    public async setOrderShippingLabel(
-        parcelLabel: string,
-        orderId: number,
-    ) {
+    public async setOrderShippingLabel(parcelLabel: string, orderId: number) {
         try {
             const requestData: RequestData = {
                 method: 'setOrderFields',

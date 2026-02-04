@@ -13,7 +13,6 @@ const {
 export default class OptimaDB {
     private static connection: ConnectionPool | null = null;
 
-    // Statyczna metoda, która zwraca połączenie, jeśli już istnieje, a jeśli nie, to je tworzy
     public static async getConnection(): Promise<ConnectionPool> {
         if (!OptimaDB.connection) {
             try {

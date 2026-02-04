@@ -15,6 +15,7 @@ import {
     mapCarrierCode,
     setCarrierInBaselinker,
 } from '../utils/packingUtils';
+import { CarrierCode } from '../constants/carrierMap';
 
 export interface CombinedProductWithAllRequiredData {
     sku: string;
@@ -162,7 +163,7 @@ export default class PackingController {
                 ? (req.query.carrier as string)
                 : '';
 
-            const carrierCodeToDb: string | undefined =
+            const carrierCodeToDb: CarrierCode | string =
                 mapCarrierCode(carrierCode);
 
             const orderToBeShipped = await prisma.packedOrder.create({
@@ -191,10 +192,9 @@ export default class PackingController {
                     await checkDimensions(zamowienie as string);
 
                 if (typeof products === 'string') {
-                    res.status(406).json({
-                        error: 'Invalid product dimensions',
-                    });
-                    return;
+                    throw new Error(
+                        'Invalid product dimensions fetched during creating package',
+                    );
                 }
 
                 setCarrierInBaselinker(carrierCodeToDb, order, products);
