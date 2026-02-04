@@ -179,8 +179,6 @@ export default class PackingController {
 
             emitNewOrder(orderToBeShipped);
 
-            res.sendStatus(200);
-
             try {
                 const baselinkerController = new BaselinkerController();
 
@@ -192,13 +190,18 @@ export default class PackingController {
                     await checkDimensions(zamowienie as string);
 
                 if (typeof products === 'string') {
-                    throw new Error(
-                        'Invalid product dimensions fetched during creating package',
+                    res.sendStatus(406);
+                    baselinkerController.updateOrderCarrierData(
+                        zamowienie as string,
+                        0,
+                        products,
                     );
+                    return;
                 }
 
                 setCarrierInBaselinker(carrierCodeToDb, order, products);
 
+                res.sendStatus(200);
                 return;
             } catch (e) {
                 logger.error(e);

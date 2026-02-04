@@ -1,64 +1,17 @@
-import { CombinedProductWithAllRequiredData } from '../controllers/packing.controller';
+import { LockerCarrierDetails } from '../../constants/carriersDetails';
+import { CombinedProductWithAllRequiredData } from '../../controllers/packing.controller';
+import { LockerDetails } from '../../constants/lockersDimensions';
 
-export function canFitInParcelLocker(
-    product: { dimensions: number[]; sku: string; price: number },
-    locker: { dimensions: number[] },
-): boolean {
-    if (product.sku === '' && product.price <= 0) return true;
-
-    const sortedProductDimensions = [...product.dimensions].sort(
-        (a, b) => b - a,
-    ); // Sortuj malejąco
-    const sortedLockerDimensions = [...locker.dimensions].sort((a, b) => b - a); // Sortuj malejąco
-
-    // Sprawdź, czy wszystkie wymiary produktu mieszczą się w wymiarach skrytki
-    return sortedProductDimensions.every(
-        (dim, index) => dim <= sortedLockerDimensions[index],
-    );
-}
-
-export function calculateParcels(
+export function calculateLockerParcels(
     products: CombinedProductWithAllRequiredData[],
-    maxWeight: number = 20,
+    carrierDetails: LockerCarrierDetails,
 ):
     | { suggestedLocker: string; parcelsNeeded: number }
     | { error: boolean; message: string } {
-    if (products.length === 0) {
-        return {
-            error: true,
-            message: 'Brak produktów w zamówieniu',
-        };
-    }
-
-    const parcelLockerSizes = [
-        {
-            name: 'A',
-            // dimensions: [8, 38, 64],
-            dimensions: [6, 36, 62], // Zmniejszone o dwa centymetry w każdą ze stron w celu uwzględnienia opakowania
-            maxWeight,
-            maxVolume: 8 * 38 * 64,
-        },
-        {
-            name: 'B',
-            // dimensions: [19, 38, 64],
-            dimensions: [17, 36, 62], // Zmniejszone o dwa centymetry w każdą ze stron w celu uwzględnienia opakowania
-            maxWeight,
-            maxVolume: 19 * 38 * 64,
-        },
-        {
-            name: 'C',
-            // dimensions: [41, 38, 64],
-            dimensions: [39, 36, 62], // Zmniejszone o dwa centymetry w każdą ze stron w celu uwzględnienia opakowania
-            maxWeight,
-            maxVolume: 41 * 38 * 64,
-        },
-    ];
-
     let totalVolume = 0;
     let totalWeight = 0;
     const productVolumes = [];
 
-    // Oblicz objętość i wagę wszystkich produktów
     for (const product of products) {
         if (
             !product.dimensions ||
@@ -87,9 +40,8 @@ export function calculateParcels(
         totalVolume += productVolume;
         totalWeight += product.weight * product.quantity;
 
-        // Sprawdź, czy każdy produkt pasuje do przynajmniej jednej skrytki
-        const fitsInAnyLocker = parcelLockerSizes.some((locker) =>
-            canFitInParcelLocker(product, locker),
+        const fitsInAnyLocker = carrierDetails.lockerDetails.some((locker) =>
+            canFitInLocker(product, locker),
         );
         if (!fitsInAnyLocker) {
             return {
@@ -110,14 +62,11 @@ export function calculateParcels(
 
     let parcelsNeeded = 0;
 
-    const lockerOptions = parcelLockerSizes
+    const lockerOptions = carrierDetails.lockerDetails
         .map((locker) => {
             const lockerCapacity = locker.maxVolume * 0.75;
 
-            // jeśli produkt nie pasuje wymiarowo -> skrytka odpada
-            const fitsAll = products.every((p) =>
-                canFitInParcelLocker(p, locker),
-            );
+            const fitsAll = products.every((p) => canFitInLocker(p, locker));
             if (!fitsAll) {
                 return null;
             }
@@ -145,8 +94,8 @@ export function calculateParcels(
         parcelsNeeded = bestOption!.parcelsNeeded;
     }
 
-    // Jeśli nie zmieściło się w największej skrytce (C), używamy kolejnych skrytek C
-    const largestLocker = parcelLockerSizes[parcelLockerSizes.length - 1];
+    const largestLocker =
+        carrierDetails.lockerDetails[carrierDetails.lockerDetails.length - 1];
     const largestLockerCapacity = largestLocker.maxVolume * 0.75;
     if (
         parcelsNeeded === 0 ||
@@ -155,24 +104,38 @@ export function calculateParcels(
         parcelsNeeded = Math.ceil(totalVolume / largestLockerCapacity);
     }
 
-    // Sprawdź, czy waga mieści się w limicie, w przeciwnym razie zwiększ liczbę paczek
     const maxWeightPerParcel = largestLocker.maxWeight;
     if (totalWeight / parcelsNeeded > maxWeightPerParcel) {
         parcelsNeeded = Math.ceil(totalWeight / maxWeightPerParcel);
     }
 
-    // Znajdź odpowiednią skrytkę
     const suggestedLocker =
-        parcelLockerSizes.find(
+        carrierDetails.lockerDetails.find(
             (locker) =>
                 locker.maxVolume * 0.75 >= totalVolume / parcelsNeeded &&
-                products.every((product) =>
-                    canFitInParcelLocker(product, locker),
-                ),
+                products.every((product) => canFitInLocker(product, locker)),
         )?.name || largestLocker.name;
 
-    // Ostateczna weryfikacja — upewnij się, że mamy przynajmniej jedną paczkę
     parcelsNeeded = Math.max(1, parcelsNeeded);
 
-    return { suggestedLocker, parcelsNeeded };
+    return {
+        suggestedLocker: carrierDetails.nameForBaselinker + suggestedLocker,
+        parcelsNeeded,
+    };
+}
+
+function canFitInLocker(
+    product: { dimensions: number[]; sku: string; price: number },
+    locker: LockerDetails,
+): boolean {
+    if (product.sku === '' && product.price <= 0) return true;
+
+    const sortedProductDimensions = [...product.dimensions].sort(
+        (a, b) => b - a,
+    );
+    const sortedLockerDimensions = [...locker.dimensions].sort((a, b) => b - a);
+
+    return sortedProductDimensions.every(
+        (dim, index) => dim <= sortedLockerDimensions[index],
+    );
 }

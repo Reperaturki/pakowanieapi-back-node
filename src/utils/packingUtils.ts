@@ -4,8 +4,7 @@ import BaselinkerController from '../controllers/baselinker.controller';
 import OptimaDBController from '../controllers/optimaDB.controller';
 import BaselinkerOrder from '../models/baselinkerOrder';
 import { carrierMap, CarrierCode } from '../constants/carrierMap';
-import { validateParcel } from './calculateCarrier';
-import { carriersDetails } from '../constants/carriersDetails';
+import { validateParcel } from './packing/validateParcel';
 
 export function mapCarrierCode(carrierCode: string): CarrierCode | string {
     const lower = carrierCode.toLowerCase();
