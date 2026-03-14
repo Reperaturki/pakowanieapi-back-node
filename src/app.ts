@@ -14,74 +14,59 @@ import { createServer } from 'node:http';
 import { socket } from './config/socket';
 
 const logStream = fs.createWriteStream(path.join(__dirname, 'access.log'), {
-    flags: 'a',
+   flags: 'a',
 });
 
 const app = express();
-const { NODE_ENV, SECRET, PORT, SID_COOKIE_DOMAIN, API_URL } = process.env;
+const { NODE_ENV, SECRET, PORT, DEV_FRONTEND_URL, PROD_FRONTEND_URL } = process.env;
 
 const server = createServer(app);
+const allowedOrigins = [
+   'https://api.baselinker.com',
+   'http://localhost:5173',
+   NODE_ENV === 'production' ? PROD_FRONTEND_URL : DEV_FRONTEND_URL,
+].filter((origin): origin is string => typeof origin === 'string');
 socket(server);
 
-if (!API_URL) {
-    throw new Error('API URL is undefined. Did you forget to set it?');
-}
-
-const corsOptions: cors.CorsOptions = {
-    credentials: true,
-    origin: [
-        'http://localhost:5173',
-        'https://api.baselinker.com',
-        'https://pakowanie.reperaturki.pl',
-    ],
-    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
-};
-
-if (NODE_ENV !== 'development') {
-    app.set('trust proxy', true);
-
-    if (!SECRET) {
-        throw new Error(
-            'SECRET is not set in production. Did you forget to set it?',
-        );
-    }
-
-    if (!SID_COOKIE_DOMAIN) {
-        throw new Error(
-            'SID COOKIE DOMAIN is not set in production. Did you forget to set it?',
-        );
-    }
-}
-
+app.set('trust proxy', true);
 app.use(morgan('combined', { stream: logStream }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
-app.use(cors(corsOptions));
 app.use(
-    session({
-        proxy: NODE_ENV !== 'development',
-        name: 'sid',
-        cookie: {
-            sameSite: NODE_ENV === 'development' ? 'lax' : 'none',
-            secure: NODE_ENV !== 'development',
-            domain: NODE_ENV === 'development' ? undefined : SID_COOKIE_DOMAIN,
-        },
-        secret: SECRET ? SECRET : 'secret',
-        resave: true,
-        rolling: true,
-        saveUninitialized: false,
-        store: new PrismaSessionStore(prisma, {
-            dbRecordIdIsSessionId: true,
-            dbRecordIdFunction: undefined,
-        }),
-    }),
+   cors({
+      credentials: true,
+      origin: allowedOrigins,
+      methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+      preflightContinue: false,
+      optionsSuccessStatus: 200,
+   }),
+);
+app.use(
+   session({
+      name: 'sid',
+      cookie: {
+         secure: NODE_ENV === 'production',
+         httpOnly: true,
+         maxAge: 24 * 60 * 60 * 1000,
+         sameSite: NODE_ENV === 'production' ? 'none' : 'lax',
+         domain: NODE_ENV === 'production' ? '.reperaturki.pl' : undefined,
+         path: '/',
+      },
+      secret: SECRET ? SECRET : 'secret',
+      resave: true,
+      rolling: true,
+      saveUninitialized: false,
+      store: new PrismaSessionStore(prisma, {
+         dbRecordIdIsSessionId: true,
+         dbRecordIdFunction: undefined,
+      }),
+   }),
 );
 app.use(passport.initialize());
 app.use(passport.session());
 app.use('/', apiRouter);
 
 export default {
-    server,
-    PORT,
+   server,
+   PORT,
 };
