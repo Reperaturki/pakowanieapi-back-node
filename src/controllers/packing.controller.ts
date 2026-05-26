@@ -26,7 +26,7 @@ export default class PackingController {
         const packingTimeoutThreshold = new Date();
         packingTimeoutThreshold.setHours(packingTimeoutThreshold.getHours() - 6);
         const currentTime = new Date();
-        const shouldPrioritizeRomanianPackages =
+        const shouldPrioritizePackages =
             (currentTime.getHours() === 6 && currentTime.getMinutes() >= 30) ||
             (currentTime.getHours() > 6 && currentTime.getHours() < 13);
 
@@ -36,7 +36,7 @@ export default class PackingController {
             OR: [{ startedPacking: null }, { startedPacking: { lt: packingTimeoutThreshold } }],
         };
 
-        const prioritizedData = shouldPrioritizeRomanianPackages
+        const prioritizedByCountry = shouldPrioritizePackages
             ? await prisma.packedOrder.findFirst({
                   where: {
                       ...baseWhere,
@@ -54,11 +54,13 @@ export default class PackingController {
               })
             : null;
 
-        const [data, count] = await Promise.all([
-            prioritizedData
-                ? prioritizedData
-                : prisma.packedOrder.findFirst({
-                      where: baseWhere,
+        const prioritizedByCarrier =
+            shouldPrioritizePackages && !prioritizedByCountry
+                ? await prisma.packedOrder.findFirst({
+                      where: {
+                          ...baseWhere,
+                          carrierCode: 'orlen-paczka',
+                      },
                       select: {
                           baselinkerID: true,
                           createdAt: true,
@@ -68,23 +70,43 @@ export default class PackingController {
                       orderBy: {
                           createdAt: 'asc',
                       },
-                  }),
+                  })
+                : null;
+
+        const dataPromise =
+            prioritizedByCountry ??
+            prioritizedByCarrier ??
+            prisma.packedOrder.findFirst({
+                where: baseWhere,
+                select: {
+                    baselinkerID: true,
+                    createdAt: true,
+                    carrierCode: true,
+                    packingLocation: true,
+                },
+                orderBy: {
+                    createdAt: 'asc',
+                },
+            });
+
+        const [remainingPackage, count] = await Promise.all([
+            dataPromise,
             prisma.packedOrder.count({
                 where: baseWhere,
             }),
         ]);
 
-        if (!data) {
+        if (!remainingPackage) {
             return {
-                data: [data],
+                data: [remainingPackage],
                 count,
             };
         }
 
-        const orderDetails = await fetchOrderWithProductImages(data.baselinkerID);
+        const orderDetails = await fetchOrderWithProductImages(remainingPackage.baselinkerID);
 
         return {
-            data: [data],
+            data: [remainingPackage],
             orderDetails,
             count,
         };
