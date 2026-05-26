@@ -1,11 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import prisma from '../utils/prismaClient';
 import moment from 'moment';
-import {
-    emitNewOrder,
-    emitOrderCanceled,
-    emitOrderPacked,
-} from '../config/socket';
+import { emitNewOrder, emitOrderCanceled, emitOrderPacked } from '../config/socket';
 import 'dotenv/config';
 import BaselinkerController from './baselinker.controller';
 import logger from '../utils/logger';
@@ -26,11 +22,7 @@ export interface CombinedProductWithAllRequiredData {
 }
 
 export default class PackingController {
-    static async createPackage(
-        req: Request,
-        res: Response,
-        next: NextFunction,
-    ) {
+    static async createPackage(req: Request, res: Response, next: NextFunction) {
         try {
             const { login, zamowienie, location } = req.query;
 
@@ -100,11 +92,7 @@ export default class PackingController {
         }
     }
 
-    static async checkDimensionsForBaselinker(
-        req: Request,
-        res: Response,
-        next: NextFunction,
-    ) {
+    static async checkDimensionsForBaselinker(req: Request, res: Response, next: NextFunction) {
         try {
             const baselinkerController = new BaselinkerController();
             const { zamowienie } = req.query;
@@ -116,11 +104,7 @@ export default class PackingController {
                     msg: result,
                 });
 
-                baselinkerController.updateOrderCarrierData(
-                    zamowienie as string,
-                    0,
-                    result,
-                );
+                baselinkerController.updateOrderCarrierData(zamowienie as string, 0, result);
                 return;
             }
 
@@ -135,11 +119,7 @@ export default class PackingController {
         }
     }
 
-    static async createPackageToBeShipped(
-        req: Request,
-        res: Response,
-        next: NextFunction,
-    ) {
+    static async createPackageToBeShipped(req: Request, res: Response, next: NextFunction) {
         try {
             const { zamowienie, location } = req.query;
 
@@ -159,21 +139,16 @@ export default class PackingController {
                 return;
             }
 
-            const carrierCode = req.query.carrier
-                ? (req.query.carrier as string)
-                : '';
+            const carrierCode = req.query.carrier ? (req.query.carrier as string) : '';
 
-            const carrierCodeToDb: CarrierCode | string =
-                mapCarrierCode(carrierCode);
+            const carrierCodeToDb: CarrierCode | string = mapCarrierCode(carrierCode);
 
             const orderToBeShipped = await prisma.packedOrder.create({
                 data: {
                     baselinkerID: zamowienie as string,
                     isPacked: false,
                     carrierCode: carrierCodeToDb,
-                    packingLocation: location
-                        ? (location as string)
-                        : undefined,
+                    packingLocation: location ? (location as string) : undefined,
                 },
             });
 
@@ -182,20 +157,24 @@ export default class PackingController {
             try {
                 const baselinkerController = new BaselinkerController();
 
-                const order = await baselinkerController.fetchOrder(
+                const order = await baselinkerController.fetchOrder(zamowienie as string);
+
+                prisma.packedOrder.update({
+                    where: {
+                        id: orderToBeShipped.id,
+                    },
+                    data: {
+                        countryCode: order.value.delivery_country_code,
+                    },
+                });
+
+                let products: CombinedProductWithAllRequiredData[] | string = await checkDimensions(
                     zamowienie as string,
                 );
 
-                let products: CombinedProductWithAllRequiredData[] | string =
-                    await checkDimensions(zamowienie as string);
-
                 if (typeof products === 'string') {
                     res.sendStatus(406);
-                    baselinkerController.updateOrderCarrierData(
-                        zamowienie as string,
-                        0,
-                        products,
-                    );
+                    baselinkerController.updateOrderCarrierData(zamowienie as string, 0, products);
                     return;
                 }
 
@@ -263,11 +242,7 @@ export default class PackingController {
         }
     }
 
-    static async cancelPackage(
-        req: Request,
-        res: Response,
-        next: NextFunction,
-    ) {
+    static async cancelPackage(req: Request, res: Response, next: NextFunction) {
         try {
             const { zamowienie } = req.query;
 
@@ -306,11 +281,7 @@ export default class PackingController {
         }
     }
 
-    static async getStatisticsForWorker(
-        req: Request,
-        res: Response,
-        next: NextFunction,
-    ) {
+    static async getStatisticsForWorker(req: Request, res: Response, next: NextFunction) {
         try {
             let startDate: any, endDate: any;
 
@@ -378,11 +349,7 @@ export default class PackingController {
         }
     }
 
-    static async getStatisticsForAdmin(
-        req: Request,
-        res: Response,
-        next: NextFunction,
-    ) {
+    static async getStatisticsForAdmin(req: Request, res: Response, next: NextFunction) {
         try {
             let startDate: any, endDate: any, worker: any;
 
@@ -466,11 +433,7 @@ export default class PackingController {
         }
     }
 
-    static async getRemainingPackages(
-        req: Request,
-        res: Response,
-        next: NextFunction,
-    ) {
+    static async getRemainingPackages(req: Request, res: Response, next: NextFunction) {
         try {
             // @ts-expect-error
             const { permissionLevel } = req.user;
@@ -585,9 +548,7 @@ export default class PackingController {
                 ]);
 
                 if (dataShop) {
-                    const orderDetails = await fetchOrderWithProductImages(
-                        dataShop.baselinkerID,
-                    );
+                    const orderDetails = await fetchOrderWithProductImages(dataShop.baselinkerID);
 
                     return res.status(200).json({
                         data: [dataShop],
