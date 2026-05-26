@@ -22,9 +22,77 @@ export interface CombinedProductWithAllRequiredData {
 }
 
 export default class PackingController {
+    private static async getRemainingPackageForLocation(packingLocation: string | null) {
+        const packingTimeoutThreshold = new Date();
+        packingTimeoutThreshold.setHours(packingTimeoutThreshold.getHours() - 6);
+        const currentTime = new Date();
+        const shouldPrioritizeRomanianPackages =
+            (currentTime.getHours() === 6 && currentTime.getMinutes() >= 30) ||
+            (currentTime.getHours() > 6 && currentTime.getHours() < 13);
+
+        const baseWhere = {
+            isPacked: false,
+            packingLocation,
+            OR: [{ startedPacking: null }, { startedPacking: { lt: packingTimeoutThreshold } }],
+        };
+
+        const prioritizedData = shouldPrioritizeRomanianPackages
+            ? await prisma.packedOrder.findFirst({
+                  where: {
+                      ...baseWhere,
+                      countryCode: 'RO',
+                  },
+                  select: {
+                      baselinkerID: true,
+                      createdAt: true,
+                      carrierCode: true,
+                      packingLocation: true,
+                  },
+                  orderBy: {
+                      createdAt: 'asc',
+                  },
+              })
+            : null;
+
+        const [data, count] = await Promise.all([
+            prioritizedData
+                ? prioritizedData
+                : prisma.packedOrder.findFirst({
+                      where: baseWhere,
+                      select: {
+                          baselinkerID: true,
+                          createdAt: true,
+                          carrierCode: true,
+                          packingLocation: true,
+                      },
+                      orderBy: {
+                          createdAt: 'asc',
+                      },
+                  }),
+            prisma.packedOrder.count({
+                where: baseWhere,
+            }),
+        ]);
+
+        if (!data) {
+            return {
+                data: [data],
+                count,
+            };
+        }
+
+        const orderDetails = await fetchOrderWithProductImages(data.baselinkerID);
+
+        return {
+            data: [data],
+            orderDetails,
+            count,
+        };
+    }
+
     static async createPackage(req: Request, res: Response, next: NextFunction) {
         try {
-            const { login, zamowienie, location } = req.query;
+            const { login, zamowienie } = req.query;
 
             if (!login) {
                 res.status(422).json({ msg: 'Missing login property!' });
@@ -35,11 +103,11 @@ export default class PackingController {
                 return;
             }
 
-            const exisingOrder = await prisma.packedOrder.findFirst({
+            const existingOrder = await prisma.packedOrder.findFirst({
                 where: { baselinkerID: zamowienie as string },
             });
 
-            if (!exisingOrder) {
+            if (!existingOrder) {
                 await prisma.packedOrder.create({
                     data: {
                         baselinkerID: zamowienie as string,
@@ -55,20 +123,15 @@ export default class PackingController {
                 return;
             }
 
-            // if (exisingOrder.isPacked) {
-            //     res.status(403).json({ msg: `This order is already packed!` });
-            //     return;
-            // }
-
             if (login === 'widmo') {
                 await prisma.packedOrder.update({
-                    where: { id: exisingOrder.id },
+                    where: { id: existingOrder.id },
                     data: { isPacked: true },
                 });
             } else {
                 await prisma.packedOrder.update({
                     where: {
-                        id: exisingOrder.id,
+                        id: existingOrder.id,
                     },
                     data: {
                         isPacked: true,
@@ -130,11 +193,11 @@ export default class PackingController {
                 return;
             }
 
-            const exisingOrder = await prisma.packedOrder.findFirst({
+            const existingOrder = await prisma.packedOrder.findFirst({
                 where: { baselinkerID: zamowienie as string },
             });
 
-            if (exisingOrder) {
+            if (existingOrder) {
                 res.status(403).json({ msg: 'This order already exists!' });
                 return;
             }
@@ -159,7 +222,7 @@ export default class PackingController {
 
                 const order = await baselinkerController.fetchOrder(zamowienie as string);
 
-                prisma.packedOrder.update({
+                await prisma.packedOrder.update({
                     where: {
                         id: orderToBeShipped.id,
                     },
@@ -437,7 +500,6 @@ export default class PackingController {
         try {
             // @ts-expect-error
             const { permissionLevel } = req.user;
-            const baselinkerController = new BaselinkerController();
 
             if (permissionLevel.includes('admin')) {
                 const [dataAdmin, countAdmin] = await Promise.all([
@@ -461,106 +523,15 @@ export default class PackingController {
                 });
                 return;
             } else if (permissionLevel.includes('warehouse')) {
-                const fourHoursAgo = new Date();
-                fourHoursAgo.setHours(fourHoursAgo.getHours() - 6);
+                const remainingPackage =
+                    await PackingController.getRemainingPackageForLocation(null);
 
-                const [dataWarehouse, countWarehouse] = await Promise.all([
-                    prisma.packedOrder.findFirst({
-                        where: {
-                            isPacked: false,
-                            packingLocation: null,
-                            OR: [
-                                { startedPacking: null },
-                                { startedPacking: { lt: fourHoursAgo } },
-                            ],
-                        },
-                        select: {
-                            baselinkerID: true,
-                            createdAt: true,
-                            carrierCode: true,
-                            packingLocation: true,
-                        },
-                        orderBy: {
-                            createdAt: 'asc',
-                        },
-                    }),
-                    prisma.packedOrder.count({
-                        where: {
-                            isPacked: false,
-                            packingLocation: null,
-                            OR: [
-                                { startedPacking: null },
-                                { startedPacking: { lt: fourHoursAgo } },
-                            ],
-                        },
-                    }),
-                ]);
-
-                if (dataWarehouse) {
-                    const orderDetails = await fetchOrderWithProductImages(
-                        dataWarehouse.baselinkerID,
-                    );
-
-                    return res.status(200).json({
-                        data: [dataWarehouse],
-                        orderDetails,
-                        count: countWarehouse,
-                    });
-                }
-
-                return res.status(200).json({
-                    data: [dataWarehouse],
-                    count: countWarehouse,
-                });
+                return res.status(200).json(remainingPackage);
             } else if (permissionLevel.includes('shop')) {
-                const fourHoursAgo = new Date();
-                fourHoursAgo.setHours(fourHoursAgo.getHours() - 6);
-                const [dataShop, countShop] = await Promise.all([
-                    prisma.packedOrder.findFirst({
-                        where: {
-                            isPacked: false,
-                            packingLocation: 'shop',
-                            OR: [
-                                { startedPacking: null },
-                                { startedPacking: { lt: fourHoursAgo } },
-                            ],
-                        },
-                        select: {
-                            baselinkerID: true,
-                            createdAt: true,
-                            carrierCode: true,
-                            packingLocation: true,
-                        },
-                        orderBy: {
-                            createdAt: 'asc',
-                        },
-                    }),
-                    prisma.packedOrder.count({
-                        where: {
-                            isPacked: false,
-                            packingLocation: 'shop',
-                            OR: [
-                                { startedPacking: null },
-                                { startedPacking: { lt: fourHoursAgo } },
-                            ],
-                        },
-                    }),
-                ]);
+                const remainingPackage =
+                    await PackingController.getRemainingPackageForLocation('shop');
 
-                if (dataShop) {
-                    const orderDetails = await fetchOrderWithProductImages(dataShop.baselinkerID);
-
-                    return res.status(200).json({
-                        data: [dataShop],
-                        orderDetails,
-                        count: countShop,
-                    });
-                }
-
-                return res.status(200).json({
-                    data: [dataShop],
-                    count: countShop,
-                });
+                return res.status(200).json(remainingPackage);
             } else {
                 res.status(400).json({ msg: 'Something went wrong' });
                 return;
