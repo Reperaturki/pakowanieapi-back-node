@@ -43,10 +43,12 @@ export const carrierMap: {
             'Allegro Kurier DHL Słowacja',
             'Allegro Kurier DHL Węgry',
             'Allegro Odbiór w Punkcie DHL',
-            "Allegro Odbiór w Punkcie DHL (AD)",
+            'Allegro Odbiór w Punkcie DHL (AD)',
             'Allegro Automaty Paczkowe DHL Słowacja',
             'Allegro International Automaty Paczkowe Czechy',
             'Allegro Odbiór w Punkcie DHL Słowacja',
+            'Czechy',
+            'Allegro Kurier DHL Holandia',
         ],
         includes: ['gls'],
     },
@@ -70,10 +72,7 @@ export const carrierMap: {
 
     {
         key: 'inpost-minikurier',
-        patterns: [
-            'Allegro miniKurier24 InPost pobranie',
-            'Allegro miniKurier24 InPost',
-        ],
+        patterns: ['Allegro miniKurier24 InPost pobranie', 'Allegro miniKurier24 InPost'],
         includes: ['minikurier'],
     },
 
@@ -102,10 +101,7 @@ export const carrierMap: {
 
     {
         key: 'orlen-paczka',
-        patterns: [
-            'Allegro Automat ORLEN Paczka',
-            'Allegro Odbiór w Punkcie ORLEN Paczka',
-        ],
+        patterns: ['Allegro Automat ORLEN Paczka', 'Allegro Odbiór w Punkcie ORLEN Paczka'],
         includes: ['orlen paczka'],
     },
 
@@ -123,7 +119,7 @@ export const carrierMap: {
             'Allegro Kurier DPD Słowacja pobranie (allegro.sk) (PLN)',
             'Allegro Kurier DPD Czechy pobranie (allegro.cz) (HUF)',
             'Allegro Kurier DPD Słowacja pobranie (allegro.sk) (HUF)',
-            "Allegro Odbiór w Punkcie DHL Słowacja pobranie",
+            'Allegro Odbiór w Punkcie DHL Słowacja pobranie',
             'Czechy pobranie',
             'Węgry pobranie',
             'Słowacja pobranie',
