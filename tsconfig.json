@@ -14,12 +14,8 @@
         "baseUrl": "./src",
         "outDir": "./dist",
         "rootDir": "./",
-        "resolveJsonModule": true,
+        "resolveJsonModule": true
     },
-    "include": [
-        "src/**/*"
-    ],
-    "exclude": [
-        "node_modules"
-    ]
+    "include": ["src/**/*"],
+    "exclude": ["node_modules"]
 }

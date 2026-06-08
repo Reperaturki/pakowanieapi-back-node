@@ -12,9 +12,11 @@ import passport from 'passport';
 import './config/passport';
 import { createServer } from 'node:http';
 import { socket } from './config/socket';
+import promBundle from 'express-prom-bundle';
+import type { RequestHandler } from 'express';
 
 const logStream = fs.createWriteStream(path.join(__dirname, 'access.log'), {
-   flags: 'a',
+    flags: 'a',
 });
 
 const app = express();
@@ -22,9 +24,9 @@ const { NODE_ENV, SECRET, PORT, DEV_FRONTEND_URL, PROD_FRONTEND_URL } = process.
 
 const server = createServer(app);
 const allowedOrigins = [
-   'https://api.baselinker.com',
-   'http://localhost:5173',
-   NODE_ENV === 'production' ? PROD_FRONTEND_URL : DEV_FRONTEND_URL,
+    'https://api.baselinker.com',
+    'http://localhost:5173',
+    NODE_ENV === 'production' ? PROD_FRONTEND_URL : DEV_FRONTEND_URL,
 ].filter((origin): origin is string => typeof origin === 'string');
 socket(server);
 
@@ -32,41 +34,54 @@ app.set('trust proxy', true);
 app.use(morgan('combined', { stream: logStream }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
+
+const metricsMiddleware = promBundle({
+    includeMethod: true,
+    includePath: true,
+    includeStatusCode: true,
+    metricsPath: '/metrics',
+    promClient: {
+        collectDefaultMetrics: {},
+    },
+}) as unknown as RequestHandler;
+
+app.use(metricsMiddleware);
+
 app.use(
-   cors({
-      credentials: true,
-      origin: allowedOrigins,
-      methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-      preflightContinue: false,
-      optionsSuccessStatus: 200,
-   }),
+    cors({
+        credentials: true,
+        origin: allowedOrigins,
+        methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+        preflightContinue: false,
+        optionsSuccessStatus: 200,
+    }),
 );
 app.use(
-   session({
-      name: 'sid',
-      cookie: {
-         secure: NODE_ENV === 'production',
-         httpOnly: true,
-         maxAge: 24 * 60 * 60 * 1000,
-         sameSite: NODE_ENV === 'production' ? 'none' : 'lax',
-         domain: NODE_ENV === 'production' ? '.reperaturki.pl' : undefined,
-         path: '/',
-      },
-      secret: SECRET ? SECRET : 'secret',
-      resave: true,
-      rolling: true,
-      saveUninitialized: false,
-      store: new PrismaSessionStore(prisma, {
-         dbRecordIdIsSessionId: true,
-         dbRecordIdFunction: undefined,
-      }),
-   }),
+    session({
+        name: 'sid',
+        cookie: {
+            secure: NODE_ENV === 'production',
+            httpOnly: true,
+            maxAge: 24 * 60 * 60 * 1000,
+            sameSite: NODE_ENV === 'production' ? 'none' : 'lax',
+            domain: NODE_ENV === 'production' ? '.reperaturki.pl' : undefined,
+            path: '/',
+        },
+        secret: SECRET ? SECRET : 'secret',
+        resave: true,
+        rolling: true,
+        saveUninitialized: false,
+        store: new PrismaSessionStore(prisma, {
+            dbRecordIdIsSessionId: true,
+            dbRecordIdFunction: undefined,
+        }),
+    }),
 );
 app.use(passport.initialize());
 app.use(passport.session());
 app.use('/', apiRouter);
 
 export default {
-   server,
-   PORT,
+    server,
+    PORT,
 };
