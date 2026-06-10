@@ -34,10 +34,7 @@ export default class BaselinkerController {
                     logger.warn(
                         `fetchOrder(): BL returned an empty response (attempt ${attempt}).`,
                     );
-                } else if (
-                    !fetchedOrder.products ||
-                    fetchedOrder.products.length === 0
-                ) {
+                } else if (!fetchedOrder.products || fetchedOrder.products.length === 0) {
                     logger.warn(
                         `fetchOrder(): BL returned order without products (attempt ${attempt}).`,
                     );
@@ -67,9 +64,7 @@ export default class BaselinkerController {
         throw new Error('Unexpected error in fetchOrder()');
     }
 
-    private async getOrderFromApi(
-        orderId: string,
-    ): Promise<BaselinkerOrderProps> {
+    private async getOrderFromApi(orderId: string): Promise<BaselinkerOrderProps> {
         try {
             const requestData: RequestData = {
                 method: 'getOrders',
@@ -94,9 +89,7 @@ export default class BaselinkerController {
         }
     }
 
-    public async getProductDetailsFromApi(
-        productId: string,
-    ): Promise<BaselinkerProduct> {
+    public async getProductDetailsFromApi(productId: string): Promise<BaselinkerProduct> {
         try {
             const requestData: RequestData = {
                 method: 'getInventoryProductsData',
@@ -114,9 +107,7 @@ export default class BaselinkerController {
                 config,
             );
 
-            return response.data.products[
-                productId
-            ] as unknown as BaselinkerProduct;
+            return response.data.products[productId] as unknown as BaselinkerProduct;
         } catch (e) {
             logger.error(e);
             throw e;
@@ -210,9 +201,7 @@ export default class BaselinkerController {
             throw new Error('Empty list of receipts');
         }
 
-        const receipt = data.receipts.find(
-            (o) => o.order_id === Number(orderId),
-        );
+        const receipt = data.receipts.find((o) => o.order_id === Number(orderId));
 
         if (!receipt) {
             throw new Error('Receipt with provided order_id not found');
@@ -269,14 +258,35 @@ export default class BaselinkerController {
             );
 
             if (response.data.status !== 'SUCCESS') {
-                throw new Error(
-                    'Baselinker error while uploading the shipping label',
-                );
+                throw new Error('Baselinker error while uploading the shipping label');
             }
         } catch (e) {
-            throw new Error(
-                `Error occurred while setting parcel shipping label: ${e}`,
+            throw new Error(`Error occurred while setting parcel shipping label: ${e}`);
+        }
+    }
+
+    public async setOrderDeliveryPrice(orderId: string, price: number) {
+        try {
+            const requestData = {
+                method: 'setOrderFields',
+                parameters: JSON.stringify({
+                    order_id: orderId,
+                    delivery_price: price,
+                }),
+            };
+
+            const encodedData = querystring.stringify(requestData);
+
+            const response = await axios.post(
+                'https://api.baselinker.com/connector.php',
+                encodedData,
+                config,
             );
+
+            logger.info(JSON.stringify(response.data));
+        } catch (e) {
+            logger.error(e);
+            throw e;
         }
     }
 }

@@ -277,6 +277,27 @@ export default class PackingController {
         }
     }
 
+    static async updatePriceForRomanianPackage(req: Request, res: Response, next: NextFunction) {
+        try {
+            const { zamowienie, koszt } = req.query;
+            const baselinkerController = new BaselinkerController();
+
+            await baselinkerController.setOrderDeliveryPrice(
+                zamowienie as string,
+                Number(koszt),
+            );
+
+            res.sendStatus(200);
+            return;
+        } catch (e) {
+            logger.error(e);
+            res.status(500).json({
+                msg: `There was an error: ${e.message}`,
+            });
+            return;
+        }
+    }
+
     static async delivered(req: Request, res: Response, next: NextFunction) {
         try {
             const { zamowienie, login } = req.query;

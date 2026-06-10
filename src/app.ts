@@ -26,6 +26,7 @@ const server = createServer(app);
 const allowedOrigins = [
     'https://api.baselinker.com',
     'http://localhost:5173',
+    'https://pakowanie.reperaturki.pl',
     NODE_ENV === 'production' ? PROD_FRONTEND_URL : DEV_FRONTEND_URL,
 ].filter((origin): origin is string => typeof origin === 'string');
 socket(server);
