@@ -75,19 +75,18 @@ model ReportedShortage {
   @@index([id, createdAt, productSku, worker])
 }
 
-model ProductDimensionsCache{
-  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+model ProductDimensionsCache {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
 
-  productSku        String
+  productSku String
 
-  weight      Decimal
-  height      Decimal
-  length      Decimal
-  width       Decimal
+  weight Decimal @db.Decimal(10,3)
+  height Decimal @db.Decimal(10,2)
+  width  Decimal @db.Decimal(10,2)
+  length Decimal @db.Decimal(10,2)
 
-  createdAt         DateTime @default(now()) @db.Timestamp(6)
-  updatedAt         DateTime @default(now()) @updatedAt @db.Timestamp(6)
-
+  createdAt DateTime @default(now()) @db.Timestamp(6)
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamp(6)
 }
 
 model Department {
