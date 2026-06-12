@@ -183,7 +183,6 @@ export default class PackingController {
             const { zamowienie } = req.query;
 
             const result = await checkDimensions(zamowienie as string);
-
             if (typeof result === 'string') {
                 res.status(406).json({
                     msg: result,
@@ -282,10 +281,7 @@ export default class PackingController {
             const { zamowienie, koszt } = req.query;
             const baselinkerController = new BaselinkerController();
 
-            await baselinkerController.setOrderDeliveryPrice(
-                zamowienie as string,
-                Number(koszt),
-            );
+            await baselinkerController.setOrderDeliveryPrice(zamowienie as string, Number(koszt));
 
             res.sendStatus(200);
             return;

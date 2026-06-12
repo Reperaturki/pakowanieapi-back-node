@@ -75,6 +75,21 @@ model ReportedShortage {
   @@index([id, createdAt, productSku, worker])
 }
 
+model ProductDimensionsCache{
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+
+  productSku        String
+
+  weight      Decimal
+  height      Decimal
+  length      Decimal
+  width       Decimal
+
+  createdAt         DateTime @default(now()) @db.Timestamp(6)
+  updatedAt         DateTime @default(now()) @updatedAt @db.Timestamp(6)
+
+}
+
 model Department {
   id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name      String
