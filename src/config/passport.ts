@@ -1,8 +1,18 @@
 import passport from 'passport';
 import passportLocal from 'passport-local';
-import { User } from '@prisma/client';
 import { validPassword } from '../utils/password';
 import prisma from '../utils/prismaClient';
+
+declare global {
+    namespace Express {
+        interface User {
+            id: string;
+            login: string;
+            permissionLevel: string[];
+            departmentId: string | null;
+        }
+    }
+}
 
 const customFields = {
     usernameField: 'login',
@@ -44,11 +54,11 @@ const strategy = new LocalStrategy(customFields, verifyCallback);
 
 passport.use(strategy);
 
-passport.serializeUser((user: User, done: any) => {
+passport.serializeUser<string>((user, done) => {
     done(null, user.id);
 });
 
-passport.deserializeUser((userId: string, done: any) => {
+passport.deserializeUser<string>((userId, done) => {
     prisma.user
         .findUnique({
             where: { id: userId },

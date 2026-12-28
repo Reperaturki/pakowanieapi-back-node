@@ -1,4 +1,4 @@
-import { Request, Response, NextFunction } from 'express';
+import { Request } from 'express';
 import prisma from '../utils/prismaClient';
 import logger from '../utils/logger';
 
@@ -19,8 +19,7 @@ export default class SessionController {
                     lastUserAgent: req.headers['user-agent'],
                     user: {
                         connect: {
-                            // @ts-expect-error
-                            id: req.user.id,
+                            id: req.user!.id,
                         },
                     },
                 },

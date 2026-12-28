@@ -1,4 +1,4 @@
-import { CombinedProductWithAllRequiredData } from 'controllers/packing.controller';
+import { CombinedProductWithAllRequiredData } from '../../controllers/packing.controller';
 import { CarrierCode } from '../../constants/carrierMap';
 import { carriersDetails } from '../../constants/carriersDetails';
 import { calculateLockerParcels } from './lockerCalculator';

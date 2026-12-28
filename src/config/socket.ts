@@ -1,6 +1,5 @@
 import { Server, Socket } from 'socket.io';
 import logger from '../utils/logger';
-import prisma from '../utils/prismaClient';
 
 let io: Server;
 
@@ -18,7 +17,7 @@ export const socket = (server: any) => {
     io.on('connection', (socket: Socket) => {
         logger.info('Socket client connected');
 
-        io.on('disconnect', () => {
+        socket.once('disconnect', () => {
             logger.info('Socket client disconnected');
         });
     });

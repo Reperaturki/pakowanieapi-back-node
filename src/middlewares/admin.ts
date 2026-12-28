@@ -6,7 +6,6 @@ export default async function admin(
     next: NextFunction,
 ) {
     const { user } = req;
-    // @ts-expect-error
     if (!user?.permissionLevel.includes('admin')) {
         res.status(403).json({
             msg: 'Insufficent permission to access this resource!',

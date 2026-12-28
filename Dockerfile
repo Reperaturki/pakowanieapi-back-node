@@ -1,14 +1,18 @@
-FROM node:20
-
-RUN npm install pm2 -g
-
-WORKDIR /usr/src/app
-
+FROM node:24-bookworm-slim AS build
+WORKDIR /app
 COPY package*.json ./
-COPY . .
+RUN npm ci --include=dev
+COPY prisma ./prisma
+COPY prisma.config.ts tsconfig.json ./
+COPY src ./src
+RUN npm run build && npm prune --omit=dev
 
-RUN npm install
-
+FROM node:24-bookworm-slim
+WORKDIR /app
+ENV NODE_ENV=production
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/dist ./dist
+RUN mkdir -p src/logs && chown -R node:node src
+USER node
 EXPOSE 4000
-
-CMD ["pm2-runtime", "start", "npm", "--", "start"]
+CMD ["node", "dist/server.js"]

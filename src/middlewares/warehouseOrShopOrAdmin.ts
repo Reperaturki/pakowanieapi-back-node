@@ -8,12 +8,8 @@ export default async function warehouseOrShop(
     const { user } = req;
     if (
         !(
-            // prettier-ignore
-            // @ts-expect-error
             user?.permissionLevel.includes('warehouse') ||
-            // @ts-expect-error
             user?.permissionLevel.includes('shop') ||
-            // @ts-expect-error
             user?.permissionLevel.includes('admin')
         )
     ) {

@@ -145,7 +145,7 @@ export default class AuthController {
             const nowTime = moment().toISOString();
             const expirationTime = moment().add(2, 'hour').toISOString();
 
-            const updatedSession = await prisma.session.update({
+            await prisma.session.update({
                 where: { id: sessionID },
                 data: {
                     sudoModeActivated: nowTime,
@@ -171,8 +171,7 @@ export default class AuthController {
         next: NextFunction,
     ) {
         try {
-            // @ts-expect-error
-            const { id } = req.user;
+            const { id } = req.user!;
             const { password, rePassword } = req.body;
 
             const validate = validator.validatePasswords(password, rePassword);
@@ -201,7 +200,7 @@ export default class AuthController {
 
             const { hash, salt } = await genPassword(password.trim());
 
-            const updatedUser = await prisma.user.update({
+            await prisma.user.update({
                 where: { id },
                 data: {
                     passwordHash: hash,

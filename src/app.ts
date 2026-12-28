@@ -13,9 +13,8 @@ import './config/passport';
 import { createServer } from 'node:http';
 import { socket } from './config/socket';
 import promBundle from 'express-prom-bundle';
-import type { RequestHandler } from 'express';
 
-const logStream = fs.createWriteStream(path.join(__dirname, 'access.log'), {
+const logStream = fs.createWriteStream(path.join(__dirname, '../src/access.log'), {
     flags: 'a',
 });
 
@@ -31,10 +30,17 @@ const allowedOrigins = [
 ].filter((origin): origin is string => typeof origin === 'string');
 socket(server);
 
+if (NODE_ENV === 'production' && !SECRET) throw new Error('Missing SECRET');
+
+app.set('query parser', 'extended');
 app.set('trust proxy', true);
 app.use(morgan('combined', { stream: logStream }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
+app.use((req, _res, next) => {
+    req.body ??= {};
+    next();
+});
 
 const metricsMiddleware = promBundle({
     includeMethod: true,
@@ -44,7 +50,7 @@ const metricsMiddleware = promBundle({
     promClient: {
         collectDefaultMetrics: {},
     },
-}) as unknown as RequestHandler;
+});
 
 app.use(metricsMiddleware);
 

@@ -4,10 +4,9 @@ import BaselinkerOrder, {
 } from '../models/baselinkerOrder';
 import { BaselinkerProduct } from '../models/baselinkerOrder';
 import axios from 'axios';
-import queryString from 'querystring';
+import queryString from 'node:querystring';
 import 'dotenv/config';
 import logger from '../utils/logger';
-import querystring from 'querystring';
 
 const { BASELINKER_API_TOKEN, BASELINKER_INVENTORY_ID } = process.env;
 
@@ -163,7 +162,7 @@ export default class BaselinkerController {
                 }),
             };
 
-            const encodedData = querystring.stringify(requestData);
+            const encodedData = queryString.stringify(requestData);
 
             const response = await axios.post(
                 'https://api.baselinker.com/connector.php',
@@ -275,7 +274,7 @@ export default class BaselinkerController {
                 }),
             };
 
-            const encodedData = querystring.stringify(requestData);
+            const encodedData = queryString.stringify(requestData);
 
             const response = await axios.post(
                 'https://api.baselinker.com/connector.php',

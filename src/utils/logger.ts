@@ -2,7 +2,7 @@ import path from 'path';
 import { format, createLogger, transports } from 'winston';
 import DailyRotateFile from 'winston-daily-rotate-file';
 
-const logDir = path.join(__dirname, '..', 'logs');
+export const logDir = path.join(__dirname, '../../src/logs');
 
 const transport = new DailyRotateFile({
     dirname: logDir,

@@ -1,14 +1,12 @@
 import { Request, Response, NextFunction } from 'express';
 import fs from 'fs';
 import path from 'path';
-import logger from '../utils/logger';
-
-const LOGS_PATH = path.join(__dirname, '../logs');
+import logger, { logDir } from '../utils/logger';
 
 export default class LogsController {
     static async getLogs(req: Request, res: Response, next: NextFunction) {
         try {
-            const files = fs.readdirSync(LOGS_PATH);
+            const files = fs.readdirSync(logDir);
 
             res.status(200).json({ logs: files });
             return;
@@ -27,9 +25,12 @@ export default class LogsController {
         next: NextFunction,
     ) {
         try {
-            const filePath = path.join(LOGS_PATH, req.params.filename);
-
-            console.log(filePath);
+            const { filename } = req.params;
+            if (typeof filename !== 'string' || /[\\/]/.test(filename) || filename === '..' || filename === '.') {
+                res.sendStatus(404);
+                return;
+            }
+            const filePath = path.join(logDir, filename);
 
             if (!fs.existsSync(filePath)) {
                 res.status(404).json({ msg: 'Nie znaleziono logów' });
@@ -41,8 +42,6 @@ export default class LogsController {
                     res.status(400).json({ msg: 'Błąd odczytu pliku', e: err });
                     return;
                 }
-
-                console.log(data);
 
                 res.status(200).json({ logs: data });
                 return;

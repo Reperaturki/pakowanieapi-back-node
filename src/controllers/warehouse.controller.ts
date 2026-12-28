@@ -8,6 +8,17 @@ import RedisController from './redis.controller';
 import prisma from '../utils/prismaClient';
 import { emitShortageReported } from '../config/socket';
 
+function getDepartmentSign(value: unknown) {
+    if (
+        value &&
+        typeof value === 'object' &&
+        'departmentSign' in value &&
+        typeof value.departmentSign === 'string'
+    ) {
+        return value.departmentSign;
+    }
+}
+
 export interface ProductsWithShortages {
     sku: string;
     shortage: number;
@@ -291,55 +302,40 @@ export default class WarehouseController {
 
             let allOngoinShortages = await redisController.getAll('shortage');
 
-            // @ts-expect-error
-            console.log(req.user.departmentId);
-
-            // @ts-expect-error
-            if (req.user.departmentId) {
+            if (req.user!.departmentId) {
                 const department = await prisma.department.findFirst({
                     where: {
-                        // @ts-expect-error
-                        id: req.user.departmentId,
+                        id: req.user!.departmentId,
                     },
                 });
 
                 const filtered = allOngoinShortages.filter(
                     (record) =>
-                        // @ts-expect-error
-                        record.value.departmentSign === department!.sign ||
-                        // @ts-expect-error
-                        !record.value.departmentSign,
+                        getDepartmentSign(record.value) === department!.sign ||
+                        !getDepartmentSign(record.value),
                 );
 
                 allOngoinShortages = filtered;
-                //@ts-expect-error
-            } else if (req.user.permissionLevel.includes('shop')) {
+            } else if (req.user!.permissionLevel.includes('shop')) {
                 const excludedDepartments = ['P', 'B', 'S', 'R', 'O'];
 
                 const filtered = allOngoinShortages.filter((record) => {
-                    // @ts-expect-error
-                    const departmentSign = record.value.departmentSign;
+                    const departmentSign = getDepartmentSign(record.value);
 
                     return (
-                        !excludedDepartments.includes(departmentSign) ||
-                        // @ts-expect-error
-                        !record.value.departmentSign
+                        !departmentSign || !excludedDepartments.includes(departmentSign)
                     );
                 });
 
                 allOngoinShortages = filtered;
-                // @ts-expect-error
-            } else if (req.user.login === 'spiegza') {
+            } else if (req.user!.login === 'spiegza') {
                 const excludedDepartments = ['BOLL', 'APP', 'WURTH', 'ROSCH'];
 
                 const filtered = allOngoinShortages.filter((record) => {
-                    // @ts-expect-error
-                    const departmentSign = record.value.departmentSign;
+                    const departmentSign = getDepartmentSign(record.value);
 
                     return (
-                        !excludedDepartments.includes(departmentSign) ||
-                        // @ts-expect-error
-                        !record.value.departmentSign
+                        !departmentSign || !excludedDepartments.includes(departmentSign)
                     );
                 });
 

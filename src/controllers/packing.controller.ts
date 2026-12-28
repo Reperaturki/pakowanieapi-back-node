@@ -387,8 +387,7 @@ export default class PackingController {
         try {
             let startDate: any, endDate: any;
 
-            // @ts-expect-error
-            const userId = req.user.id;
+            const userId = req.user!.id;
 
             if (req.query.startDate) {
                 startDate = moment(req.query.startDate as string)
@@ -537,8 +536,7 @@ export default class PackingController {
 
     static async getRemainingPackages(req: Request, res: Response, next: NextFunction) {
         try {
-            // @ts-expect-error
-            const { permissionLevel } = req.user;
+            const { permissionLevel } = req.user!;
 
             if (permissionLevel.includes('admin')) {
                 const [dataAdmin, countAdmin] = await Promise.all([
@@ -596,7 +594,7 @@ export default class PackingController {
             });
 
             if (!existingOrder) {
-                res.status(404);
+                res.sendStatus(404);
                 return;
             }
 
