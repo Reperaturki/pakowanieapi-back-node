@@ -1,15 +1,13 @@
 import { test, expect, vi, beforeEach, afterAll, afterEach } from 'vitest'
 import axios from 'axios'
 import db from '../../src/utils/prismaClient'
-import redis from '../../src/utils/redis'
 import Optima from '../../src/controllers/optimaDB.controller'
-import Warehouse from '../../src/controllers/warehouse.controller'
 import Packing from '../../src/controllers/packing.controller'
 import Docs from '../../src/controllers/docs.controller'
 import Base from '../../src/controllers/baselinker.controller'
 import { checkDimensions } from '../../src/utils/packingUtils'
 
-vi.mock('../../src/config/socket', () => ({ emitNewOrder: vi.fn(), emitOrderCanceled: vi.fn(), emitOrderPacked: vi.fn(), emitShortageReported: vi.fn() }))
+vi.mock('../../src/config/socket', () => ({ emitNewOrder: vi.fn(), emitOrderCanceled: vi.fn(), emitOrderPacked: vi.fn() }))
 const soap = vi.hoisted(() => ({
     adeLoginAsync: vi.fn(async () => [{ return: { session: 'fixture' } }]),
     adePreparingBox_InsertAsync: vi.fn(async () => [{ return: { id: 'box' } }]),
@@ -18,16 +16,16 @@ const soap = vi.hoisted(() => ({
 }))
 vi.mock('soap', () => ({ createClientAsync: async () => soap }))
 const scope = 'w' + Date.now().toString(36)
-let sku, item, order, calls, details, prints, post, optima, limits
+let sku, item, order, calls, details, optima
 let index = 0
-const query = { zamowienie: '42', login: scope }
-const run = async (handler, params = query, user = {}) => {
+const query = { zamowienie: '42' }
+const run = async (handler, params = query) => {
     const res = {
         status(code) { this.code = code; return this },
         sendStatus(code) { this.code = code },
         json(data) { this.body = data },
     }
-    await handler({ query: params, user }, res)
+    await handler({ query: params }, res)
     return res
 }
 beforeEach(() => {
@@ -36,27 +34,20 @@ beforeEach(() => {
     item = { product_id: 'p', sku, ean: ' 12 ', quantity: 2, price_brutto: 21, weight: 2, name: 'Lab' }
     order = { order_id: 42, products: [item], delivery_country_code: 'RO', phone: '0' }
     calls = []
-    prints = []
     details = { p: { height: 7, length: 11, width: 4, weight: 9, images: { 1: 'fixture.png' } } }
-    post = vi.spyOn(axios, 'post').mockImplementation(async (_, body) => {
-        if (typeof body !== 'string') {
-            prints.push(structuredClone(body))
-            return { data: 'ok' }
-        }
+    vi.spyOn(axios, 'post').mockImplementation(async (_, body) => {
         const form = new URLSearchParams(body)
         const method = form.get('method')
         calls.push({ method, ...JSON.parse(form.get('parameters')) })
         return { data: { status: 'SUCCESS', orders: [order], products: details } }
     })
     optima = vi.spyOn(Optima, 'getProduct').mockResolvedValue([])
-    limits = vi.spyOn(Optima, 'getProductWithWarehouseTreshold').mockResolvedValue([])
 })
 afterEach(() => {
     vi.useRealTimers()
     vi.restoreAllMocks()
 })
 afterAll(async () => {
-    redis.disconnect()
     await db.$disconnect()
 })
 test('I-DB: dimensions from ERP are sorted, cached and used with current quantity', async () => {
@@ -116,51 +107,6 @@ test('I-DB: queue orders by RO then Orlen during morning and FIFO after 13, skip
     expect((await next()).data[0].baselinkerID).toBe(sku + 'locked')
     clock('06:29')
     expect((await next()).data[0].baselinkerID).toBe(sku + 'fifo')
-})
-test('I-DB: shortage missing item or no deficit does not print', async () => {
-    expect((await run(Warehouse.reportShortages)).code).toBe(404)
-    limits.mockResolvedValue([{ TwI_Braki: 0 }])
-    expect((await run(Warehouse.reportShortages)).code).toBe(403)
-    expect(prints).toHaveLength(0)
-    expect(limits).toHaveBeenCalledWith(sku, '12')
-})
-const setupDepartment = async () => {
-    const dep = await db.department.create({ data: { gid: Math.floor(Math.random() * 1000000000), name: sku, sign: 'P' } })
-    return { departmentId: dep.id, amount: n => limits.mockResolvedValue([{ TwI_Braki: n, Twr_IloscMin: 2, Twr_IloscMax: 6, Usr_Column6: dep.gid }]) }
-}
-test('I-DB: shortages extend TTL at threshold, only difference is printed above it', async () => {
-    const dep = await setupDepartment()
-    const key = 'shortage.' + sku
-    dep.amount(5)
-    expect((await run(Warehouse.reportShortages)).code).toBe(200)
-    expect(prints[0]).toMatchObject({ shortage: 5, lowProductionTreshold: 7, highProductionTreshold: 11 })
-    await redis.expire(key, 60)
-    dep.amount(7)
-    expect((await run(Warehouse.reportShortages)).code).toBe(200)
-    expect(await redis.ttl(key)).toBeGreaterThan(80000)
-    dep.amount(8)
-    expect((await run(Warehouse.reportShortages)).code).toBe(200)
-    expect(prints.map(p => p.shortage)).toEqual([5, 3])
-    expect(await redis.hget(key, 'shortage')).toBe('8')
-    const history = await db.reportedShortage.findMany({ where: { productSku: sku } })
-    expect(history.map(r => r.reportedShortages).sort()).toEqual([3, 5])
-    const active = async user => (await run(Warehouse.getOngoingShortages, {}, user)).body.shortages.map(x => x.key)
-    expect(await active({ departmentId: dep.departmentId })).toContain(key)
-    expect(await active({ permissionLevel: ['shop'] })).not.toContain(key)
-})
-test('I-DB: failed printer yields 408 and retry must not silently skip printing', async () => {
-    const dep = await setupDepartment()
-    dep.amount(5)
-    const normal = post.getMockImplementation()
-    let down = true
-    post.mockImplementation(async (url, body) => {
-        if (typeof body !== 'string' && down) throw Error('printer unavailable')
-        return normal(url, body)
-    })
-    expect((await run(Warehouse.reportShortages)).code).toBe(408)
-    down = false
-    expect((await run(Warehouse.reportShortages)).code).toBe(200)
-    expect(prints).toHaveLength(1)
 })
 test('I-DB: computed shipment mass is capped at 30 kg and label sent before logout', async () => {
     item.weight = 16

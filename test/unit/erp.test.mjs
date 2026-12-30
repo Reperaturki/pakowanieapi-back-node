@@ -21,7 +21,7 @@ test('J: zapytanie o SKU przekazuje identyfikator jako parametr i zwraca rekordy
 
 test('J: brak pozycji ERP zwraca pustą kolekcję bez sztucznego stanu magazynowego', async () => {
     m.query.mockResolvedValue({ recordset: [] })
-    expect(await Optima.getProductWithWarehouseTreshold('LAB-002', '000000')).toEqual([])
+    expect(await Optima.getProduct('LAB-002')).toEqual([])
     expect(m.query).toHaveBeenCalledOnce()
 })
 
@@ -29,10 +29,4 @@ test('J: błąd otwarcia bazy nie uruchamia zapytania', async () => {
     m.connect.mockRejectedValueOnce(Error('no connection'))
     await expect(Optima.getProduct('LAB-003')).rejects.toThrow('no connection')
     expect(m.query).not.toHaveBeenCalled()
-})
-
-test('J: błąd zapytania o braki jest odróżnialny od braku towaru', async () => {
-    m.query.mockRejectedValueOnce(Error('ERP offline'))
-    await expect(Optima.getProductWithWarehouseTreshold('LAB-004', '111111')).rejects.toThrow('ERP offline')
-    expect(m.error).toHaveBeenCalled()
 })

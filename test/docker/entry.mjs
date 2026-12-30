@@ -4,8 +4,7 @@ import { execFileSync, spawn } from 'node:child_process'
 
 const [mode, ...filters] = process.argv.slice(2)
 if (process.env.TEST_ISOLATED !== '1' || process.env.TEST_DB !== '1' ||
-    process.env.DATABASE_URL !== 'postgresql://tester@127.0.0.1:5432/wed' ||
-    process.env.REDIS_URL !== 'redis://127.0.0.1:6379') {
+    process.env.DATABASE_URL !== 'postgresql://tester@127.0.0.1:5432/wed') {
     throw Error('Run using the isolated test Compose project')
 }
 

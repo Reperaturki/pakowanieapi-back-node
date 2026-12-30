@@ -38,7 +38,3 @@ export const emitOrderPacked = () => {
 export const emitOrderCanceled = () => {
     io.emit('orderCanceled');
 };
-
-export const emitShortageReported = async (department: string | undefined) => {
-    io.emit('shortageReported', department);
-};

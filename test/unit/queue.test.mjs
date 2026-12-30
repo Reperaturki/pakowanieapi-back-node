@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { Server } from 'socket.io';
 
-vi.mock('../../src/utils/redis', () => ({ default: {} }));
 const db = vi.hoisted(() => ({ packedOrder: {} }));
 vi.mock('../../src/utils/prismaClient', () => ({ default: db }));
 import packing from '../../src/controllers/packing.controller';
@@ -65,11 +64,9 @@ test('Socket.IO keeps event names and payloads without opening a port', async ()
     events.emitNewOrder({ baselinkerID: '42' });
     events.emitOrderPacked();
     events.emitOrderCanceled();
-    await events.emitShortageReported('B');
     assert.deepEqual(sent, [
         ['newOrder', { baselinkerID: '42' }],
         ['orderPacked'],
         ['orderCanceled'],
-        ['shortageReported', 'B'],
     ]);
 });

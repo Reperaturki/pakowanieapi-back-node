@@ -1,9 +1,8 @@
 import { test, expect, beforeAll, afterAll, vi, afterEach } from 'vitest'
-import axios from 'axios'
 import { once } from 'node:events'
 import { genPassword } from '../../src/utils/password'
 const tag = 'lab' + Date.now().toString(36)
-let db, redis, cache, server, url
+let db, server, url
 const password = 'Aa1!' + tag
 const profile = { login: tag, firstName: 'Test', lastName: 'Lab', password, rePassword: password }
 function client() {
@@ -29,9 +28,6 @@ const login = async (role) => {
 }
 beforeAll(async () => {
     db = (await import('../../src/utils/prismaClient')).default
-    redis = (await import('../../src/utils/redis')).default
-    const RedisController = (await import('../../src/controllers/redis.controller')).default
-    cache = new RedisController()
     const { hash, salt } = await genPassword(password)
     for (const role of ['admin', 'warehouse', 'user', 'shop']) {
         await db.user.create({ data: { firstName: 'Ada', lastName: 'Lab', login: tag + role, passwordHash: hash, passwordSalt: salt, permissionLevel: [role] } })
@@ -44,7 +40,6 @@ beforeAll(async () => {
 afterAll(async () => {
     server?.closeAllConnections()
     server?.close()
-    redis?.disconnect()
     await db?.$disconnect()
 })
 test('I-DB: rejected form leaves no user, successful creation is unique', async () => {
@@ -137,61 +132,8 @@ test('I-DB: admin sees queued work and admin-only logs', async () => {
     await admin('/logs/missing.log', 404)
     const warehouse = await login('warehouse')
     await warehouse('/logs', 403)
-    await warehouse('/warehouse/all-shortages?page=1', 403)
-})
-test('I-DB: shortage missing fields, history count and Redis completion', async () => {
-    await head('/warehouse/shortage', 422)
-    await head('/warehouse/shortage?zamowienie=' + tag, 422)
-    const call = await login('admin')
-    await db.reportedShortage.create({ data: { worker: tag, productSku: tag, reportedShortages: 2 } })
-    const history = await call('/warehouse/all-shortages?page=1', 200)
-    expect(history.count).toBeGreaterThan(0)
-    expect(history.shortages.some(x => x.productSku === tag)).toBe(true)
-    await cache.setKey('shortage.' + tag, { productSku: tag, department: 'Lab' })
-    const active = await call('/warehouse/ongoing-shortages', 200)
-    expect(active.shortages.some(x => x.key === 'shortage.' + tag)).toBe(true)
-    await call('/warehouse/mark-as-done', 422, {})
-    await call('/warehouse/mark-as-done', 204, { sku: tag })
-    expect(await redis.exists('shortage.' + tag)).toBe(0)
-})
-test('I-DB: completing an unknown shortage returns 404', async () => {
-    const call = await login('admin')
-    await call('/warehouse/mark-as-done', 404, { sku: tag + 'missing' })
-})
-test('I-DB: Redis hash TTL extension and distinct record types', async () => {
-    await cache.setKey(tag + '.hash', { sku: tag }, 30)
-    await cache.extendTtl(tag + '.hash', 120)
-    expect(await redis.ttl(tag + '.hash')).toBeGreaterThan(60)
-    await redis.set(tag + '.string', 'x')
-    await redis.rpush(tag + '.list', 'a', 'b')
-    await redis.sadd(tag + '.set', 'd')
-    await redis.zadd(tag + '.zset', 3, 'v')
-    const all = await cache.getAll(tag)
-    expect(Object.fromEntries(all.map(x => [x.type, x.value]))).toEqual({ hash: { sku: tag }, string: 'x', list: ['a','b'], set: ['d'], zset: ['v','3'] })
 })
 afterEach(() => vi.restoreAllMocks())
-test('I-DB: HTTP retry after printer timeout must dispatch once before reporting success', async () => {
-    const Optima = (await import('../../src/controllers/optimaDB.controller')).default
-    const gid = Math.floor(Math.random() * 1000000000)
-    await db.department.create({ data: { name: tag, gid, sign: 'W' } })
-    vi.spyOn(Optima, 'getProductWithWarehouseTreshold').mockResolvedValue([{ TwI_Braki: 3, Twr_IloscMin: 1, Twr_IloscMax: 7, Usr_Column6: gid }])
-    const sku = tag + 'printer'
-    let up = false
-    const printed = []
-    vi.spyOn(axios, 'post').mockImplementation(async (_, body) => {
-        if (typeof body === 'string') return { data: { orders: [{ products: [{ sku, ean: '0' }] }] } }
-        if (!up) throw Error('printer unavailable')
-        printed.push(body.sku)
-        return { data: 'ok' }
-    })
-    const path = '/warehouse/shortage?zamowienie=' + tag + '&login=' + tag
-    await head(path, 408)
-    expect(await redis.hget('shortage.' + sku, 'shortage')).toBe('3')
-    up = true
-    await head(path, 200)
-    expect(await db.reportedShortage.count({ where: { productSku: sku } })).toBe(1)
-    expect(printed).toEqual([sku])
-})
 test('I-DB: HTTP upstream outage must end create before client timeout and allow retry', async () => {
     const Base = (await import('../../src/controllers/baselinker.controller')).default
     vi.spyOn(Base.prototype, 'fetchOrder').mockRejectedValue(Error('upstream unavailable'))

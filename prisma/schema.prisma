@@ -64,19 +64,6 @@ model PackedOrder {
   @@index([id, baselinkerID])
 }
 
-model ReportedShortage {
-  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  worker            String
-  productSku        String
-  reportedShortages Int
-  department        String   @default("Brak grupy")
-  departmentSign    String?
-  createdAt         DateTime @default(now()) @db.Timestamp(6)
-  updatedAt         DateTime @default(now()) @updatedAt @db.Timestamp(6)
-
-  @@index([id, createdAt, productSku, worker])
-}
-
 model ProductDimensionsCache {
   id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
 

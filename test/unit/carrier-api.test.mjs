@@ -5,7 +5,7 @@ import Docs from '../../src/controllers/docs.controller'
 import Base from '../../src/controllers/baselinker.controller'
 import { fetchOrderWithProductImages } from '../../src/utils/packingUtils'
 
-vi.mock('../../src/config/socket', () => ({ emitNewOrder: vi.fn(), emitOrderCanceled: vi.fn(), emitOrderPacked: vi.fn(), emitShortageReported: vi.fn() }))
+vi.mock('../../src/config/socket', () => ({ emitNewOrder: vi.fn(), emitOrderCanceled: vi.fn(), emitOrderPacked: vi.fn() }))
 const soap = vi.hoisted(() => ({
     adeLoginAsync: vi.fn(async () => [{ return: { session: 'fixture' } }]),
     adePreparingBox_InsertAsync: vi.fn(async () => [{ return: { id: 'box' } }]),
@@ -14,10 +14,9 @@ const soap = vi.hoisted(() => ({
 }))
 vi.mock('soap', () => ({ createClientAsync: async () => soap }))
 vi.mock('../../src/utils/prismaClient', () => ({ default: {} }))
-vi.mock('../../src/utils/redis', () => ({ default: {} }))
 const base = new Base()
 const scope = 'w' + Date.now().toString(36)
-let sku, item, order, calls, details, prints, post
+let sku, item, order, calls, details, post
 let index = 0
 const query = { zamowienie: '42', login: scope }
 const run = async (handler, params = query, user = {}) => {
@@ -35,13 +34,8 @@ beforeEach(() => {
     item = { product_id: 'p', sku, ean: ' 12 ', quantity: 2, price_brutto: 21, weight: 2, name: 'Lab' }
     order = { order_id: 42, products: [item], delivery_country_code: 'RO', phone: '0' }
     calls = []
-    prints = []
     details = { p: { height: 7, length: 11, width: 4, weight: 9, images: { 1: 'fixture.png' } } }
     post = vi.spyOn(axios, 'post').mockImplementation(async (_, body) => {
-        if (typeof body !== 'string') {
-            prints.push(structuredClone(body))
-            return { data: 'ok' }
-        }
         const form = new URLSearchParams(body)
         const method = form.get('method')
         calls.push({ method, ...JSON.parse(form.get('parameters')) })

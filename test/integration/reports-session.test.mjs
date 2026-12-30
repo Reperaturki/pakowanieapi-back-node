@@ -1,7 +1,6 @@
 import { test, expect, beforeAll, afterAll } from 'vitest'
 import { randomUUID } from 'node:crypto'
 import db from '../../src/utils/prismaClient'
-import redis from '../../src/utils/redis'
 import Packing from '../../src/controllers/packing.controller'
 import Sessions from '../../src/controllers/session.controller'
 import { genPassword } from '../../src/utils/password'
@@ -22,7 +21,6 @@ beforeAll(async () => {
     await db.packedOrder.createMany({ data: rows })
 })
 afterAll(async () => {
-    redis.disconnect()
     await db.$disconnect()
 })
 async function report(handler, query, user) {

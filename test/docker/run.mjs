@@ -52,7 +52,7 @@ async function stage(service, suite) {
     try {
         if (await compose('build', ...(network ? ['api', 'ui'] : [service])) || interrupted) return 1
         if (network || (service === 'api' && suite !== 'unit')) {
-            if (await compose('up', '-d', '--no-build', '--wait', '--wait-timeout', '120', ...(network ? ['api'] : ['db', 'redis']))) {
+            if (await compose('up', '-d', '--no-build', '--wait', '--wait-timeout', '120', network ? 'api' : 'db')) {
                 await compose('logs', '--tail', '30')
                 return 1
             }

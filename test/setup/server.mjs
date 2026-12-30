@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module'
 import { writeFile } from 'node:fs/promises'
 
-if (process.env.TEST_ISOLATED !== '1' || process.env.REDIS_URL !== 'redis://127.0.0.1:6379' || process.env.DATABASE_URL !== 'postgresql://tester@127.0.0.1:5432/wed') throw Error('Disposable database required')
+if (process.env.TEST_ISOLATED !== '1' || process.env.DATABASE_URL !== 'postgresql://tester@127.0.0.1:5432/wed') throw Error('Disposable database required')
 if (!/^\d+$/.test(process.env.RUN_ID ?? '')) throw Error('Missing numeric test run ID')
 const require = createRequire(import.meta.url)
 const prisma = require('../../dist/utils/prismaClient.js').default

@@ -15,18 +15,6 @@ services:
       timeout: 3s
       retries: 60
 
-  redis:
-    image: redis:7
-    network_mode: service:db
-    command: ["redis-server", "--bind", "127.0.0.1", "--save", "", "--appendonly", "no"]
-    tmpfs:
-      - /data
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 1s
-      timeout: 3s
-      retries: 40
-
   api:
     build:
       context: .
@@ -35,8 +23,6 @@ services:
     network_mode: service:db
     depends_on:
       db:
-        condition: service_healthy
-      redis:
         condition: service_healthy
     user: node
     init: true
@@ -47,8 +33,6 @@ services:
     environment:
       TEST_DB: "1"
       TEST_SESSION_FILE: /session/fixture.json
-      REDIS_URL: redis://127.0.0.1:6379
-      BULLMQ_REDIS_URL: redis://127.0.0.1:6379/1
       COOKIE_DOMAIN: localhost
       PROD_API_URL: http://127.0.0.1:4000
       DEV_API_URL: http://127.0.0.1:4000
