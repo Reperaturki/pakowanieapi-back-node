@@ -20,5 +20,5 @@ fixture.order = suffix
 await prisma.packedOrder.create({ data: { baselinkerID: suffix, isPacked: false } })
 const { server } = require('../../dist/app.js').default
 server.listen(4000, '127.0.0.1', async () => {
-    await writeFile('/tmp/vitest-session.json', JSON.stringify(fixture), { mode: 0o600, flag: 'wx' })
+    await writeFile(process.env.TEST_SESSION_FILE ?? '/tmp/vitest-session.json', JSON.stringify(fixture), { mode: 0o600, flag: 'wx' })
 })

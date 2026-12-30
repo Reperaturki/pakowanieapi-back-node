@@ -8,10 +8,13 @@
         "typecheck": "npm run generate && tsc --noEmit",
         "build": "npm run generate && tsc",
         "start": "node dist/server.js",
-        "test": "vitest run",
-        "test:unit": "vitest run --mode unit",
-        "test:integration": "vitest run --mode integration",
-        "test:coverage": "vitest run --coverage"
+        "test": "node test/docker/run.mjs local",
+        "test:all": "node test/docker/run.mjs all",
+        "test:unit": "node test/docker/run.mjs unit",
+        "test:integration": "node test/docker/run.mjs integration",
+        "test:coverage": "node test/docker/run.mjs coverage",
+        "test:pair": "node test/docker/run.mjs pair",
+        "test:e2e": "node test/docker/run.mjs e2e"
     },
     "keywords": [],
     "author": "GonteQ",
