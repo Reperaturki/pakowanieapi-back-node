@@ -28,10 +28,10 @@ export function calculateLockerParcels(
             };
         }
 
-        if (product.weight === 0) {
+        if (product.weight <= 0) {
             return {
                 error: true,
-                message: `Produkt ${product.sku} nie ma podanej wagi`,
+                message: `Produkt ${product.sku} ma niepoprawną wagę: ${product.weight}`,
             };
         }
 

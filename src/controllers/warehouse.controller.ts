@@ -402,16 +402,14 @@ export default class WarehouseController {
 
             const redisController = new RedisController();
 
-            const shortage = await redisController.getKey('shortage.' + sku);
+            const removed = await redisController.removeKey('shortage.' + sku);
 
-            if (!shortage) {
+            if (removed === 0) {
                 res.status(404).json({
                     msg: 'Shortage for provided SKU does not exist',
                 });
                 return;
             }
-
-            await redisController.removeKey('shortage.' + sku);
 
             res.sendStatus(204);
             return;

@@ -186,3 +186,9 @@ test('I-DB: shipping label error releases carrier session', async () => {
     expect((await run(Docs.setDynamicGlsShipingLabel, target)).code).toBe(500)
     expect(soap.adeLogoutAsync).toHaveBeenCalledOnce()
 })
+test('I-DB: failed Olza label upload releases carrier session', async () => {
+    vi.spyOn(Base.prototype, 'setOrderShippingLabel').mockRejectedValueOnce(Error('upload failed'))
+    expect((await run(Docs.setShippingLabelOlza)).code).toBe(500)
+    expect(soap.adeLogoutAsync).toHaveBeenCalledOnce()
+    expect(soap.adeLogoutAsync).toHaveBeenCalledWith({ session: 'fixture' })
+})

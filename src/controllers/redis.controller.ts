@@ -55,6 +55,6 @@ export default class RedisController {
     }
 
     public async removeKey(key: string) {
-        await redis.del(key);
+        return redis.del(key);
     }
 }
