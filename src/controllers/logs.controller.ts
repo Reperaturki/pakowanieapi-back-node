@@ -12,7 +12,7 @@ export default class LogsController {
             return;
         } catch (e) {
             logger.error(
-                `Wystąpił błąd podczas pobierania braków: ${JSON.stringify(e)}`,
+                `Wystąpił błąd podczas pobierania listy logów: ${JSON.stringify(e)}`,
             );
             res.status(400).json({ msg: `There was an error: ${e.message}` });
             return;
@@ -48,7 +48,7 @@ export default class LogsController {
             });
         } catch (e) {
             logger.error(
-                `Wystąpił błąd podczas pobierania braków: ${JSON.stringify(e)}`,
+                `Wystąpił błąd podczas odczytu pliku z logami: ${JSON.stringify(e)}`,
             );
             res.status(400).json({ msg: `There was an error: ${e.message}` });
             return;

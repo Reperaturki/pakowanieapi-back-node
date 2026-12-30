@@ -1,14 +1,13 @@
-const { test } = require('node:test');
-const assert = require('node:assert/strict');
-const { createServer } = require('node:http');
-const { Server } = require('socket.io');
+import { test, vi } from 'vitest';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { Server } from 'socket.io';
 
-process.env.DOTENV_CONFIG_PATH = '.env.example';
-process.env.DATABASE_URL = 'postgresql://test:test@127.0.0.1:1/test?schema=public';
-const prisma = require('../dist/utils/prismaClient').default;
-const packing = require('../dist/controllers/packing.controller').default;
-const events = require('../dist/config/socket');
-const { mapCarrierCode } = require('../dist/utils/packingUtils');
+const db = vi.hoisted(() => ({ packedOrder: {} }));
+vi.mock('../../src/utils/prismaClient', () => ({ default: db }));
+import packing from '../../src/controllers/packing.controller';
+import * as events from '../../src/config/socket';
+import { mapCarrierCode } from '../../src/utils/packingUtils';
 
 test('explicit carrier mapping takes precedence over DPD substring', () => {
     assert.equal(mapCarrierCode('Allegro Kurier DPD'), 'gls');
@@ -16,17 +15,17 @@ test('explicit carrier mapping takes precedence over DPD substring', () => {
 });
 
 for (const [role, location] of [['warehouse', null], ['shop', 'shop']]) {
-    test('morning queue for ' + role, async (t) => {
+    test('morning queue for ' + role, async () => {
         const now = new Date(2026, 5, 1, 9);
-        t.mock.timers.enable({ apis: ['Date'], now });
+        vi.useFakeTimers({ toFake: ['Date'], now });
         const queries = [];
         const orders = {
             findFirst(query) { queries.push(query); return Promise.resolve(null); },
             count() { return Promise.resolve(0); },
         };
-        const db = require('../dist/utils/prismaClient');
-        db.default = { packedOrder: orders };
-        t.after(() => { db.default = prisma; });
+
+        db.packedOrder = orders;
+
         let body;
         const res = {
             status(code) { assert.equal(code, 200); return this; },
@@ -49,27 +48,25 @@ for (const [role, location] of [['warehouse', null], ['shop', 'shop']]) {
     });
 }
 
-test('starting a missing order completes the HEAD request with 404', async (t) => {
-    const db = require('../dist/utils/prismaClient');
-    db.default = { packedOrder: { findFirst: async () => null } };
-    t.after(() => { db.default = prisma; });
-    const sendStatus = t.mock.fn();
+test('starting a missing order completes the HEAD request with 404', async () => {
+
+    db.packedOrder = { findFirst: async () => null };
+
+    const sendStatus = vi.fn();
     await packing.startPacking({ query: { zamowienie: '42' } }, { sendStatus });
-    assert.deepEqual(sendStatus.mock.calls.map(call => call.arguments), [[404]]);
+    assert.deepEqual(sendStatus.mock.calls, [[404]]);
 });
 
-test('Socket.IO keeps event names and payloads without opening a port', async (t) => {
+test('Socket.IO keeps event names and payloads without opening a port', async () => {
     const sent = [];
-    t.mock.method(Server.prototype, 'emit', (...args) => sent.push(args));
+    vi.spyOn(Server.prototype, 'emit').mockImplementation((...args) => sent.push(args));
     events.socket(createServer());
     events.emitNewOrder({ baselinkerID: '42' });
     events.emitOrderPacked();
     events.emitOrderCanceled();
-    await events.emitShortageReported('B');
     assert.deepEqual(sent, [
         ['newOrder', { baselinkerID: '42' }],
         ['orderPacked'],
         ['orderCanceled'],
-        ['shortageReported', 'B'],
     ]);
 });

@@ -5,3 +5,6 @@ logs
 dist
 *.log
 /src/generated/prisma/
+
+# Vitest
+/coverage/
