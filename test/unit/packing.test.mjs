@@ -1,8 +1,8 @@
-const { test } = require('node:test');
-const assert = require('node:assert/strict');
-const { validateParcel } = require('../dist/utils/packing/validateParcel');
-const GLSController = require('../dist/controllers/gls.controller').default;
-const axios = require('axios');
+import { test, vi } from 'vitest';
+import assert from 'node:assert/strict';
+import { validateParcel } from '../../src/utils/packing/validateParcel';
+import GLSController from '../../src/controllers/gls.controller';
+import axios from 'axios';
 
 const item = { sku: 'TEST', price: 10, weight: 1, quantity: 1, dimensions: [20, 5, 10] };
 
@@ -33,11 +33,11 @@ test('GLS label keeps the vertical PDF format and Base64 payload', async () => {
     assert.equal(await gls.getConsignLabel('test', '42'), 'JVBERg==');
 });
 
-test('BaseLinker getOrders preserves form encoding', async (t) => {
+test('BaseLinker getOrders preserves form encoding', async () => {
     process.env.DOTENV_CONFIG_PATH = '.env.example';
     process.env.BASELINKER_API_TOKEN = 'test';
-    const BaselinkerController = require('../dist/controllers/baselinker.controller').default;
-    t.mock.method(axios, 'post', async (url, body, config) => {
+    const { default: BaselinkerController } = await import('../../src/controllers/baselinker.controller');
+    vi.spyOn(axios, 'post').mockImplementation(async (url, body, config) => {
         assert.equal(url, 'https://api.baselinker.com/connector.php');
         assert.equal(config.headers['X-BLToken'], 'test');
         assert.equal(config.headers['Content-Type'], 'application/x-www-form-urlencoded');
